@@ -8,7 +8,7 @@ A Python / Flask / SQLite web app built as a portfolio project. All data is made
 
 Monthly payroll in a small UAE company often runs on spreadsheets, where these go wrong:
 
-1. Messy attendance data from biometric exports
+1. Messy attendance data arriving late and in different formats
 2. Overtime calculated at the wrong rates
 3. Pro-rata errors for mid-month joiners and leavers
 4. Unpaid leave deducted wrongly or forgotten
@@ -19,7 +19,7 @@ Monthly payroll in a small UAE company often runs on spreadsheets, where these g
 9. Salary typos (e.g. 8,000 typed as 80,000) reaching the bank
 10. Employees asking "why is my salary less?" with no quick answer
 11. Payroll and gratuity provision journals posted late or wrong
-12. Staff costs not split by project or department
+12. Staff costs not split by department
 
 ## What it does
 
