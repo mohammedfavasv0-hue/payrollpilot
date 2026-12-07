@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if saved %}<div class="notice success">Settings saved.</div>{% endif %}
+<form method="post" action="{{ url_for('settings', month=selected_month) }}" class="card" novalidate>
+  <div class="form-grid">
+    {% for key, info in number_settings.items() %}
+      <div class="field">
+        <label for="{{ key }}">{{ info[0] }}</label>
+        <input id="{{ key }}" name="{{ key }}" inputmode="decimal" value="{{ values[key] }}">
+        {% if errors.get(key) %}<div class="error">{{ errors[key] }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="field">
+      <label for="ot_base">OT based on</label>
+      <select id="ot_base" name="ot_base">
+        {% for option in ot_bases %}
+          <option {% if values.ot_base == option %}selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.get("ot_base") %}<div class="error">{{ errors.ot_base }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="form-actions"><button class="button">Save settings</button></div>
+</form>
+{% endblock %}

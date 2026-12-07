@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="summary-grid">
+  {% for label, value in summary %}
+    <div class="card">
+      <div class="card-label">{{ label }}</div>
+      <div class="card-value">{{ value }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+{% if message %}<div class="notice success">{{ message }}</div>{% endif %}
+{% if errors %}
+  <div class="notice failure">
+    <strong>Nothing was saved. Please fix:</strong>
+    <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+
+<div class="card table-card">
+  <div class="toolbar">
+    <a class="button secondary" href="{{ url_for('attendance_template', month=selected_month) }}">Download template</a>
+    <form method="post" action="{{ url_for('attendance_upload', month=selected_month) }}" enctype="multipart/form-data" class="filters">
+      <input type="file" name="file" accept=".xlsx" required aria-label="Excel file">
+      <button class="button secondary">Upload</button>
+    </form>
+  </div>
+
+  <form method="post" action="{{ url_for('attendance', month=selected_month) }}">
+    <div class="table-scroll">
+      <table class="input-table">
+        <thead>
+          <tr>
+            <th>Employee</th><th>Days worked</th><th>Paid leave</th><th>Unpaid leave</th>
+            <th>Normal OT hrs</th><th title="Night (10pm–4am) or rest day">Premium OT hrs</th><th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in employees %}
+            <tr {% if e.warnings %}class="warning-row"{% endif %}>
+              <td>
+                <div class="person-name">{{ e.full_name }}</div>
+                <div class="person-code">{{ e.emp_code }} · {{ e.department }}</div>
+                {% for warning in e.warnings %}<div class="reason">{{ warning }}</div>{% endfor %}
+              </td>
+              {% for field, info in number_fields.items() %}
+                <td><input class="short" inputmode="decimal" name="{{ e.emp_code }}-{{ field }}"
+                           value="{{ e['values'].get(field, '') }}" aria-label="{{ info[0] }} for {{ e.full_name }}"></td>
+              {% endfor %}
+              <td><input name="{{ e.emp_code }}-notes" value="{{ e['values'].get('notes', '') }}" aria-label="Notes for {{ e.full_name }}"></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7">No employees were employed in this month.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="form-actions"><button class="button">Save</button></div>
+  </form>
+</div>
+{% endblock %}

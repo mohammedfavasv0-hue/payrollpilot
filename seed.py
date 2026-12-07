@@ -1,12 +1,13 @@
 """Fill payroll.db with 25 dummy employees. All names and bank details are made up.
 
-Run:  python seed.py          (only if the database is empty)
-      python seed.py --reset  (delete all employees and start again)
+Run:  python seed.py          (adds whatever is missing, keeps your data)
+      python seed.py --reset  (delete employees and inputs, then start again)
 """
 import sys
 from datetime import date, timedelta
 
-from db import connect, insert_employee
+from db import connect, insert_employee, month_inputs, save_input
+from payroll.attendance_checks import employed_in_month
 
 # name, department, designation, project, joined, basic, housing, transport, other
 EMPLOYEES = [
@@ -18,7 +19,7 @@ EMPLOYEES = [
     ("Omar Al Farsi", "Projects", "Project Manager", "Jebel Ali Solar Carport", "2019-11-03", 15000, 6000, 2000, 1000),
     ("Mark Villanueva", "Projects", "Electrical Engineer", "Al Quoz Rooftop PV", "2023-04-23", 8500, 3000, 1000, 0),
     ("Bikash Thapa", "Projects", "PV Installer", "Jebel Ali Solar Carport", "2023-07-02", 2800, 800, 400, 200),
-    ("Imran Sheikh", "Projects", "PV Installer", "Al Quoz Rooftop PV", "2024-05-19", 2500, 800, 400, 200),
+    ("Imran Ali","Projects", "PV Installer", "Al Quoz Rooftop PV", "2024-05-19", 2500, 800, 400, 200),
     ("Mohammed Irfan", "Service", "Service Technician", "", "2022-10-09", 4000, 1500, 500, 200),
     ("Joel Mathew", "Service", "O&M Engineer", "", "2021-08-22", 7000, 2500, 900, 0),
     ("Samir Khoury", "Service", "Service Manager", "", "2020-02-11", 12000, 4800, 1500, 500),
@@ -71,11 +72,47 @@ def build_employee(number, row):
     }
 
 
+SEED_MONTH = "2026-11"
+NO_INPUT = {"Nuwan Perera"}  # left without input on purpose
+
+# Changes from a normal month (30 days worked, no leave, no OT).
+INPUT_CHANGES = {
+    "Imran Ali": {"normal_ot_hours": 62},
+    "Maria Santos": {"days_worked": 27, "unpaid_leave_days": 3},
+    "Joseph Thomas": {"days_worked": 13, "notes": "Joined 18 Nov"},
+    "Bikash Thapa": {"normal_ot_hours": 18, "premium_ot_hours": 6},
+    "Mohammed Irfan": {"normal_ot_hours": 12, "premium_ot_hours": 8},
+    "Ramesh Yadav": {"normal_ot_hours": 22},
+    "Priya Sharma": {"days_worked": 28, "paid_leave_days": 2},
+}
+
+
+def seed_inputs(connection):
+    """Add November 2026 inputs. Returns how many, or 0 if the month has data."""
+    if month_inputs(connection, SEED_MONTH):
+        return 0
+    employees = connection.execute("SELECT * FROM employees").fetchall()
+    added = 0
+    with connection:
+        for employee in employees:
+            name = employee["full_name"]
+            if name in NO_INPUT or not employed_in_month(
+                    employee["joining_date"], employee["exit_date"], SEED_MONTH):
+                continue
+            data = {"days_worked": 30, "paid_leave_days": 0, "unpaid_leave_days": 0,
+                    "normal_ot_hours": 0, "premium_ot_hours": 0, "notes": "",
+                    **INPUT_CHANGES.get(name, {})}
+            save_input(connection, employee["emp_code"], SEED_MONTH, data)
+            added += 1
+    return added
+
+
 def seed(connection, reset=False):
     """Add the dummy employees. Returns False if data exists and reset is off."""
     if connection.execute("SELECT COUNT(*) FROM employees").fetchone()[0] and not reset:
         return False
     with connection:
+        connection.execute("DELETE FROM monthly_inputs")
         connection.execute("DELETE FROM employees")
         for number, row in enumerate(EMPLOYEES, start=1):
             insert_employee(connection, build_employee(number, row))
@@ -87,5 +124,6 @@ if __name__ == "__main__":
     if seed(database, reset="--reset" in sys.argv):
         print(f"Added {len(EMPLOYEES)} dummy employees.")
     else:
-        print("Employees already exist. Use: python seed.py --reset")
+        print("Employees already exist (kept). Use --reset to start again.")
+    print(f"Added {seed_inputs(database)} monthly inputs for {SEED_MONTH}.")
     database.close()

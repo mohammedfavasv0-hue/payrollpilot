@@ -2,9 +2,12 @@ from datetime import date
 
 from flask import Flask, render_template, request
 
+import attendance
 import employees
+import settings
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # largest upload: 2 MB
 
 DEFAULT_MONTH = "2026-11"
 
@@ -74,6 +77,8 @@ def add_page(group, title, url, endpoint):
 
 
 employees.register(app, selected_month)
+attendance.register(app, selected_month)
+settings.register(app, selected_month)
 
 # Pages that are not built yet.
 for group_name, items in MENU:

@@ -338,3 +338,45 @@ td a {
 .form-actions {
   margin-top: 20px;
 }
+
+/* Attendance and notices */
+.input-table input.short {
+  width: 84px;
+}
+
+.warning-row {
+  background: #FFFAEB;
+}
+
+.reason {
+  color: #B54708;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.notice {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid;
+  border-radius: 12px;
+}
+
+.notice ul {
+  margin: 6px 0 0 18px;
+}
+
+.notice.success {
+  background: #ECFDF3;
+  border-color: #ABEFC6;
+  color: #067647;
+}
+
+.notice.failure {
+  background: #FEF3F2;
+  border-color: #FECDCA;
+  color: #B42318;
+}
+
+.content > .notice + .card {
+  margin-top: 16px;
+}
