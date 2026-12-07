@@ -8,18 +8,18 @@ A Python / Flask / SQLite web app built as a portfolio project. All data is made
 
 Monthly payroll in a small UAE company often runs on spreadsheets, where these go wrong:
 
-1. **Messy attendance:** days, leave and overtime arrive late and in different formats.
-2. **Overtime errors:** normal and night / rest day rates get mixed up.
-3. **Pro-rata mistakes:** joiners and leavers are over- or under-paid.
-4. **Lost advances:** loan instalments are forgotten or deducted twice.
-5. **Incentive slabs:** each department has its own rules, hard to apply by hand.
-6. **Unnoticed salary typos:** 8,000 becomes 80,000.
-7. **WPS rejections:** missing or badly formed IBANs and person IDs.
-8. **Ghost or duplicate payments:** pay with no work, or two people on one bank account.
-9. **Gratuity miscalculation:** the 21 / 30 day rule and the cap are easy to get wrong.
-10. **Late final settlements:** the 14-day deadline is missed.
-11. **Manual journals:** payroll and gratuity are re-typed into the accounts, or never provided for.
-12. **Hard to explain:** employees and owners ask why pay changed, and the answer takes hours.
+1. Messy attendance data from biometric exports
+2. Overtime calculated at the wrong rates
+3. Pro-rata errors for mid-month joiners and leavers
+4. Unpaid leave deducted wrongly or forgotten
+5. Advance and loan instalments missed or recovered twice
+6. WPS salary files rejected for wrong IBAN or employee ID
+7. Gratuity calculated on gross salary instead of basic
+8. Final settlements rushed against the 14-day deadline
+9. Salary typos (e.g. 8,000 typed as 80,000) reaching the bank
+10. Employees asking "why is my salary less?" with no quick answer
+11. Payroll and gratuity provision journals posted late or wrong
+12. Staff costs not split by project or department
 
 ## What it does
 
