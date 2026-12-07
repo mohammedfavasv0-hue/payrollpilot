@@ -13,6 +13,7 @@
 </ol>
 
 {% if error %}<div class="notice failure">{{ error }}</div>{% endif %}
+{% if ai_failed %}<div class="notice demo gap-top">The AI could not be reached, so template explanations are shown.</div>{% endif %}
 
 <div class="toolbar actions">
   <div>
@@ -47,6 +48,22 @@
 </div>
 
 {% if run %}
+<div class="card gap-top" id="ask">
+  <h2>Ask about this payroll</h2>
+  <form method="post" action="{{ url_for('payroll_ask', month=selected_month) }}" class="ask-form">
+    <input name="question" maxlength="300" required value="{{ question }}" placeholder="Type a question about this month">
+    <button class="button">Ask</button>
+  </form>
+  <div class="rule-chips">
+    {% for example in examples %}
+      <form method="post" action="{{ url_for('payroll_ask', month=selected_month) }}">
+        <button class="chip left chip-button" name="question" value="{{ example }}">{{ example }}</button>
+      </form>
+    {% endfor %}
+  </div>
+  {% if answer %}<div class="notice demo summary">{{ answer }}</div>{% endif %}
+</div>
+
 <div class="run-layout">
   <div class="card">
     <div class="tabs">
@@ -105,6 +122,9 @@
             <div class="number">{{ amount(line.amount) }}</div>
           </div>
         {% endfor %}
+        <div class="notice demo summary">
+          <strong>Explain this payslip</strong><br>{{ explanation }}
+        </div>
       </div>
     {% endif %}
 
@@ -114,14 +134,51 @@
       <progress class="wide" max="100" value="{{ readiness }}">{{ readiness }}%</progress>
     </div>
     {% for issue in issues %}
-      <a class="card issue" href="{{ url_for('payroll_run', month=selected_month, tab=tab, emp=issue.emp_code) }}">
+      <div class="card issue">
         {{ chip(issue.level) }}
-        <div class="person-name">{{ issue.full_name }}</div>
+        {% if issue.emp_code %}
+          <div class="person-name"><a href="{{ url_for('payroll_run', month=selected_month, tab=tab, emp=issue.emp_code) }}">{{ issue.full_name }}</a></div>
+        {% else %}
+          <div class="person-name">{{ issue.department }} department</div>
+        {% endif %}
         <div>{{ issue.reason }}</div>
-      </a>
+        <div class="explanation">{{ issue.explanation }}</div>
+        {% if issue.fix and run.status == "Draft" %}
+          {% set first = issue.full_name.split()[0] %}
+          {% set old = "{:,.2f}".format(issue.fix.old|float) %}
+          {% set new = "{:,.2f}".format(issue.fix.new|float) %}
+          <div class="filters issue-actions">
+            {% for action, label, question in [
+                ("fix", "Fix basic to " ~ new, "Change basic salary for " ~ issue.emp_code ~ " " ~ first ~ "?\n\nOld: AED " ~ old ~ "\nNew: AED " ~ new),
+                ("keep", "Keep as is", "Keep basic salary for " ~ issue.emp_code ~ " " ~ first ~ " at AED " ~ old ~ "?\n\nThe blocker becomes a review item and this is logged.")] %}
+              <form method="post" action="{{ url_for('payroll_decide', month=selected_month) }}"
+                    onsubmit="return confirm({{ question|tojson|forceescape }})">
+                <input type="hidden" name="emp" value="{{ issue.emp_code }}">
+                <input type="hidden" name="old" value="{{ issue.fix.old }}">
+                <button class="button {{ 'secondary' if action == 'keep' }}" name="action" value="{{ action }}">{{ label }}</button>
+              </form>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
     {% else %}
       <div class="card">No issues found.</div>
     {% endfor %}
+
+    {% if audit_log %}
+      <div class="card">
+        <h2>Change log</h2>
+        {% for e in audit_log %}
+          <div class="breakdown-line">
+            <div>
+              <div class="person-name">{{ e.emp_code }} · {{ "Fixed" if e.action == "fix" else "Kept as is" }}</div>
+              <div class="person-code">{{ e.field.replace("_", " ") }}: {{ e.old_value }} → {{ e.new_value }}</div>
+              <div class="person-code">{{ e.user }} · {{ e.at }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
   </aside>
 </div>
 {% endif %}

@@ -4,12 +4,14 @@ from flask import Flask, render_template, request
 
 import advances
 import attendance
+import dashboard
 import employees
 import incentive_pages
 import output_pages
 import payroll_pages
 import settings
 import settlement_pages
+from payroll import ai
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # largest upload: 2 MB
@@ -70,18 +72,18 @@ def selected_month():
 @app.context_processor
 def layout_data():
     """Values that every page needs for the sidebar and top bar."""
-    return {"menu": MENU, "months": month_choices(), "selected_month": selected_month()}
+    return {"menu": MENU, "months": month_choices(), "selected_month": selected_month(),
+            "ai_on": ai.is_on()}
 
 
 def add_page(group, title, url, endpoint):
-    template = "dashboard.html" if endpoint == "dashboard" else "coming_soon.html"
-
     def view():
-        return render_template(template, group=group, title=title)
+        return render_template("coming_soon.html", group=group, title=title)
 
     app.add_url_rule(url, endpoint, view)
 
 
+dashboard.register(app, selected_month)
 employees.register(app, selected_month)
 attendance.register(app, selected_month)
 settings.register(app, selected_month)

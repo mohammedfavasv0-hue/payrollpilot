@@ -6,14 +6,16 @@ Run:  python seed.py          (adds whatever is missing, keeps your data)
 import sys
 from datetime import date, timedelta
 
-from db import (all_advances, all_schemes, all_settlements, provision_months, save_settlement,
-connect, get_run, insert_advance, insert_employee,
-                month_inputs, next_emp_code, replace_slabs, save_incentive_input, save_input,
-                save_scheme)
+from db import (all_advances, all_schemes, all_settlements, connect, get_run, get_settings,
+                insert_advance, insert_employee, insert_run, month_inputs, next_emp_code,
+                provision_months, replace_run_lines, replace_slabs, save_incentive_input,
+                save_input, save_scheme, save_settlement, set_run_approved)
 from payroll.advances import record_recovery
-from payroll.attendance_checks import employed_in_month
+from payroll.attendance_checks import days_in_month, employed_in_month
+from payroll.calc import calculate_pay
 from payroll.provision import post_provision
-from payroll.run import approve, create_draft
+from payroll.run import (SNAPSHOT_FIELDS, approve, create_draft, load_run, month_recoveries,
+                         to_json)
 
 # name, department, designation, project, joined, basic, housing, transport, other
 EMPLOYEES = [
@@ -186,6 +188,59 @@ def seed_history(connection):
     return True
 
 
+# Overtime hours in the older months, so that the trend chart has something to show.
+OLDER_OT = {
+    "2026-05": {"Ramesh Yadav": 10, "Imran Ali": 12},
+    "2026-06": {"Ramesh Yadav": 14, "Imran Ali": 18, "Bikash Thapa": 8},
+    "2026-07": {"Ramesh Yadav": 24, "Imran Ali": 26, "Bikash Thapa": 16},
+    "2026-08": {"Ramesh Yadav": 20, "Imran Ali": 30, "Bikash Thapa": 12},
+    "2026-09": {"Ramesh Yadav": 16, "Imran Ali": 22, "Bikash Thapa": 9},
+}
+
+
+def seed_older_history(connection):
+    """Add approved May-September 2026 runs. Returns how many were added.
+
+    Salaries come from the October snapshot where possible, so that changes made
+    since (like the 80,000 typo) do not leak into the past.
+    """
+    october = load_run(connection, HISTORY_MONTH)
+    snapshot = {l["emp_code"]: l for l in october["lines"]} if october else {}
+    settings = get_settings(connection)
+    added = 0
+    with connection:
+        for month, overtime in OLDER_OT.items():
+            if get_run(connection, month):
+                continue
+            employees = [
+                {**dict(row), **{f: snapshot[row["emp_code"]][f] for f in SNAPSHOT_FIELDS
+                                 if row["emp_code"] in snapshot}}
+                for row in connection.execute("SELECT * FROM employees ORDER BY emp_code")]
+            employees = [e for e in employees
+                         if employed_in_month(e["joining_date"], e["exit_date"], month)]
+            if not month_inputs(connection, month):
+                for e in employees:
+                    save_input(connection, e["emp_code"], month, {
+                        "days_worked": days_in_month(month),
+                        "normal_ot_hours": overtime.get(e["full_name"], 0)})
+            inputs = month_inputs(connection, month)
+            recoveries = month_recoveries(connection, month)
+            lines = []
+            for e in employees:
+                items = recoveries.get(e["emp_code"], [])
+                line = {field: e[field] for field in SNAPSHOT_FIELDS}
+                line.update(calculate_pay(e, inputs.get(e["emp_code"]), month, settings, items))
+                line.update(issues=[], status="Ready", advances=[
+                    {"advance_id": i["advance_id"], "amount": i["instalment_due"]}
+                    for i in items])
+                lines.append((e["emp_code"], to_json(line)))
+            run_id = insert_run(connection, month, f"{month}-28 10:00:00")
+            replace_run_lines(connection, run_id, lines)
+            set_run_approved(connection, run_id, f"{month}-28 10:00:00")
+            added += 1
+    return added
+
+
 # (scheme rules, slabs, inputs by employee name; "" is the whole team)
 SCHEMES = [
     ({"department": "Sales", "name": "Sales commission", "scheme_type": "percent_of_value",
@@ -256,7 +311,7 @@ def seed(connection, reset=False):
     if connection.execute("SELECT COUNT(*) FROM employees").fetchone()[0] and not reset:
         return False
     with connection:
-        for table in ("settlements", "provision_lines", "incentive_approvals","incentive_inputs", "incentive_slabs",
+        for table in ("audit_log", "ai_cache", "settlements", "provision_lines", "incentive_approvals","incentive_inputs", "incentive_slabs",
                       "incentive_schemes"):
             connection.execute(f"DELETE FROM {table}")
         connection.execute("DELETE FROM payroll_lines")
@@ -270,18 +325,26 @@ def seed(connection, reset=False):
     return True
 
 
+def run_all(connection, reset=False):
+    """Every seed step in order. Returns messages saying what was done."""
+    messages = []
+    if seed(connection, reset=reset):
+        messages.append(f"Added {len(EMPLOYEES)} dummy employees.")
+    else:
+        messages.append("Employees already exist (kept). Use --reset to start again.")
+    add_typo_employee(connection)
+    messages.append(f"Added {seed_inputs(connection)} monthly inputs for {SEED_MONTH}.")
+    messages.append(f"Added {seed_advances(connection)} advances.")
+    if seed_history(connection):
+        messages.append(f"Created the approved {HISTORY_MONTH} payroll run.")
+    messages.append(f"Added {seed_older_history(connection)} older payroll months.")
+    messages.append(f"Added {seed_incentives(connection)} incentive schemes.")
+    if seed_gratuity(connection):
+        messages.append("Added the October gratuity provision and Ahmed's draft settlement.")
+    return messages
+
+
 if __name__ == "__main__":
     database = connect()
-    if seed(database, reset="--reset" in sys.argv):
-        print(f"Added {len(EMPLOYEES)} dummy employees.")
-    else:
-        print("Employees already exist (kept). Use --reset to start again.")
-    add_typo_employee(database)
-    print(f"Added {seed_inputs(database)} monthly inputs for {SEED_MONTH}.")
-    print(f"Added {seed_advances(database)} advances.")
-    if seed_history(database):
-        print(f"Created the approved {HISTORY_MONTH} payroll run.")
-    print(f"Added {seed_incentives(database)} incentive schemes.")
-    if seed_gratuity(database):
-        print("Added the October gratuity provision and Ahmed's draft settlement.")
+    print("\n".join(run_all(database, reset="--reset" in sys.argv)))
     database.close()

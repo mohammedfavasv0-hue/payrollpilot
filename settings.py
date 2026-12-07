@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 from flask import redirect, render_template, request, url_for
 
 import db
+import seed
 
 OT_BASES = ["Basic salary", "Total salary"]
 CAP_BASES = ["Total wage", "Basic"]
@@ -67,7 +68,13 @@ def register(app, selected_month):
             "settings.html", group="Accounting", title="Settings", values=values,
             errors=errors, number_settings=NUMBER_SETTINGS, ot_bases=OT_BASES,
             text_settings=TEXT_SETTINGS, cap_bases=CAP_BASES,
-            saved=request.args.get("saved"),
+            saved=request.args.get("saved"), reset=request.args.get("reset"),
         )
 
+    def reset_demo():
+        with closing(db.connect()) as connection:
+            seed.run_all(connection, reset=True)
+        return redirect(url_for("settings", month=selected_month(), reset=1))
+
     app.add_url_rule("/settings", "settings", settings, methods=["GET", "POST"])
+    app.add_url_rule("/settings/reset", "reset_demo", reset_demo, methods=["POST"])

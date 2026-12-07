@@ -8,10 +8,11 @@ from datetime import datetime
 from decimal import Decimal
 
 import db
+from payroll import ai_checks
 from payroll.advances import balance, get_due_recoveries, record_recovery
 from payroll.attendance_checks import employed_in_month
 from payroll.calc import calculate_pay
-from payroll.checks import check_line, status_of
+from payroll.checks import REVIEW, check_line, status_of
 from payroll.incentive_run import for_payroll
 from payroll.salary import SALARY_FIELDS, to_aed
 
@@ -56,6 +57,9 @@ def build_lines(connection, month):
                if s["status"] != "Draft" and s["unpaid_salary_days"]
                and s["last_day"][:7] == month}
 
+    past_nets = net_history(connection, month)
+    kept = db.kept_values(connection, month)  # values a person confirmed with "Keep as is"
+
     lines = []
     for row in connection.execute("SELECT * FROM employees ORDER BY emp_code").fetchall():
         employee = dict(row)
@@ -72,9 +76,37 @@ def build_lines(connection, month):
                             for i in items]
         line["issues"] = check_line(line, previous_basic.get(code), record is not None,
                                     float(settings["ot_alert_limit"]), pending.get(code, []))
-        line["status"] = status_of(line["issues"])
+        extra = (ai_checks.high_net_pay(line, past_nets.get(code, [])),
+                 ai_checks.ghost_employee(line, record))
+        line["issues"] += [found for found in extra if found]
+        confirm_kept(line["issues"], kept, code)
         lines.append(line)
+
+    shared = ai_checks.duplicate_ibans(lines)
+    for line in lines:
+        line["issues"] += [i for i in shared if i["emp_code"] == line["emp_code"]]
+        line["issues"].sort(key=lambda i: i["level"] == REVIEW)  # blockers first
+        line["status"] = status_of(line["issues"])
     return lines
+
+
+def confirm_kept(issues, kept, emp_code):
+    """A value that a person confirmed is no longer a blocker, only a review."""
+    for found in issues:
+        fix = found.get("fix")
+        if fix and (emp_code, fix["field"], fix["old"]) in kept:
+            found["level"] = REVIEW
+            found["reason"] += " Kept as is by HR Admin."
+            found["fix"] = None
+
+
+def net_history(connection, month, count=6):
+    """{emp_code: [net pay]} from up to `count` approved months before this one."""
+    history = {}
+    for earlier in [m for m in db.locked_months(connection) if m < month][:count]:
+        for line in load_run(connection, earlier)["lines"]:
+            history.setdefault(line["emp_code"], []).append(line["net_pay"])
+    return history
 
 
 def to_json(line):

@@ -1,11 +1,43 @@
 {% extends "base.html" %}
 
 {% block content %}
+<div class="toolbar">
+  <div><strong>{{ facts.status }}</strong> · {{ facts.month_label }} · {{ facts.employees }} employees</div>
+  <a class="button secondary" href="{{ url_for('summary_pdf', month=selected_month) }}">Download summary PDF</a>
+</div>
+
 <div class="summary-grid">
-  {% for label in ["Gross pay", "Incentives", "Deductions", "Net payable"] %}
+  {% for label, value, change in cards %}
     <div class="card">
       <div class="card-label">{{ label }}</div>
-      <div class="card-value">AED 0</div>
+      <div class="card-value">AED {{ "{:,.2f}".format(value) }}</div>
+      <div class="person-code">{{ change or "–" }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="card gap-top">
+  <h2>Monthly summary</h2>
+  <div class="person-code">{{ "Written by AI from the calculated figures" if from_ai else "Template summary from the calculated figures" }}</div>
+  <ul class="summary-list">
+    {% for bullet in bullets %}<li>{{ bullet }}</li>{% endfor %}
+  </ul>
+</div>
+
+<div class="chart-grid">
+  {% for heading, unit, rows in charts %}
+    <div class="card">
+      <h2>{{ heading }}</h2>
+      <div class="person-code">{{ unit }}</div>
+      {% for label, value, width in rows %}
+        <div class="bar-row">
+          <span>{{ label }}</span>
+          <span><span class="bar" style="width: {{ width }}%"></span></span>
+          <span class="number">{{ "{:,.0f}".format(value) }}</span>
+        </div>
+      {% else %}
+        <p>No data for this month.</p>
+      {% endfor %}
     </div>
   {% endfor %}
 </div>

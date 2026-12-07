@@ -154,6 +154,26 @@ CREATE TABLE IF NOT EXISTS provision_lines (
     PRIMARY KEY (month, emp_code)
 );
 
+-- Every change (or "Keep as is") made from the Review panel.
+CREATE TABLE IF NOT EXISTS audit_log (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    at        TEXT NOT NULL,
+    user      TEXT NOT NULL,
+    month     TEXT NOT NULL,
+    emp_code  TEXT NOT NULL,
+    action    TEXT NOT NULL CHECK (action IN ('fix', 'keep')),
+    field     TEXT NOT NULL,
+    old_value TEXT NOT NULL,
+    new_value TEXT NOT NULL
+);
+
+-- AI answers, so the same question is not sent twice.
+CREATE TABLE IF NOT EXISTS ai_cache (
+    key        TEXT PRIMARY KEY,
+    answer     TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -488,3 +508,32 @@ def insert_provision(connection, rows):
 
 def delete_provision(connection, month):
     connection.execute("DELETE FROM provision_lines WHERE month = ?", (month,))
+
+
+def insert_audit(connection, entry):
+    columns = ", ".join(entry)
+    marks = ", ".join("?" for _ in entry)
+    connection.execute(
+        f"INSERT INTO audit_log ({columns}) VALUES ({marks})", list(entry.values()))
+
+
+def audit_entries(connection, month):
+    """Newest first."""
+    rows = connection.execute("SELECT * FROM audit_log WHERE month = ? ORDER BY id DESC", (month,))
+    return [dict(row) for row in rows]
+
+
+def kept_values(connection, month):
+    """{(emp_code, field, value)} confirmed with "Keep as is"."""
+    return {(e["emp_code"], e["field"], e["old_value"])
+            for e in audit_entries(connection, month) if e["action"] == "keep"}
+
+
+def cached_answer(connection, key):
+    row = connection.execute("SELECT answer FROM ai_cache WHERE key = ?", (key,)).fetchone()
+    return row["answer"] if row else None
+
+
+def cache_answer(connection, key, answer, created_at):
+    connection.execute("INSERT OR REPLACE INTO ai_cache (key, answer, created_at) VALUES (?, ?, ?)",
+                       (key, answer, created_at))

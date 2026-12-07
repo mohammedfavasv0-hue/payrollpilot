@@ -8,6 +8,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 import db
+from payroll import ai, ai_text, fixes
+from payroll.insights import department_issues, month_label
 from payroll.run import PayrollError, approve, create_draft, load_run, previous_run, totals
 
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -103,7 +105,7 @@ def build_register(run):
 
 
 def register(app, selected_month):
-    def payroll_run(error=""):
+    def payroll_run(error="", question=""):
         month = selected_month()
         with closing(db.connect()) as connection:
             run = load_run(connection, month)
@@ -124,7 +126,30 @@ def register(app, selected_month):
         }
         issues = [{**issue, "emp_code": l["emp_code"], "full_name": l["full_name"]}
                   for l in lines for issue in l["issues"]]
+        issues += department_issues(lines, previous) if run else []
         issues.sort(key=lambda i: i["level"] != "Blocker")
+        selected = next((l for l in lines if l["emp_code"] == request.args.get("emp")), None)
+
+        # The AI (or the offline templates) only writes text about these figures.
+        explanation, answer, log, from_ai = "", "", [], False
+        with closing(db.connect()) as connection:
+            if run:
+                texts, from_ai = ai_text.explain_issues(connection, issues)
+                for issue, text in zip(issues, texts):
+                    issue["explanation"] = text
+                log = db.audit_entries(connection, month)
+            if selected:
+                before = next((l for l in previous["lines"]
+                               if l["emp_code"] == selected["emp_code"]), None) if previous else None
+                explanation, used = ai_text.explain_payslip(
+                    connection, selected, before,
+                    month_label(previous["month"]) if previous else "")
+                from_ai = from_ai or used
+            if run and question:
+                answer, used = ai_text.answer_question(
+                    connection, question, lines, previous, run["status"])
+                from_ai = from_ai or used
+
         return render_template(
             "payroll_run.html", group="Payroll", title="Payroll Run", active_page="payroll_run",
             run=run, rows=groups[tab], tab=tab,
@@ -133,7 +158,9 @@ def register(app, selected_month):
             issues=issues, blockers=sum(l["status"] == "Blocked" for l in lines),
             readiness=len(groups["ready"]) * 100 // len(lines) if lines else 0,
             ready_count=len(groups["ready"]), total=len(lines),
-            selected=next((l for l in lines if l["emp_code"] == request.args.get("emp")), None),
+            selected=selected, explanation=explanation, question=question, answer=answer,
+            examples=ai_text.EXAMPLE_QUESTIONS, audit_log=log,
+            ai_failed=bool(run) and ai.is_on() and bool(issues or answer) and not from_ai,
             error=error or request.args.get("error", ""),
         )
 
@@ -164,7 +191,17 @@ def register(app, selected_month):
         return send_file(BytesIO(build_register(run)), mimetype=XLSX_TYPE, as_attachment=True,
                          download_name=f"payroll-register-{month}.xlsx")
 
+    def payroll_ask():
+        return payroll_run(question=request.form.get("question", "").strip()[:300])
+
+    def payroll_decide():
+        return change(lambda connection, month: fixes.decide(
+            connection, month, request.form.get("emp", ""), request.form.get("old", ""),
+            request.form.get("action", "")))
+
     app.add_url_rule("/payroll-run", "payroll_run", payroll_run)
+    app.add_url_rule("/payroll-run/ask", "payroll_ask", payroll_ask, methods=["POST"])
+    app.add_url_rule("/payroll-run/decide", "payroll_decide", payroll_decide, methods=["POST"])
     app.add_url_rule("/payroll-run/calculate", "payroll_calculate", payroll_calculate,
                      methods=["POST"])
     app.add_url_rule("/payroll-run/approve", "payroll_approve", payroll_approve,

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { size: A4; margin: 2cm; }
+    body { font-family: Helvetica; font-size: 10pt; }
+    h1 { color: #1D4ED8; font-size: 16pt; }
+    h2 { font-size: 12pt; }
+    td { padding: 3px; border-bottom: 1px solid #EAECF0; }
+    .number { text-align: right; }
+  </style>
+</head>
+<body>
+  <h1>{{ company }}: payroll summary, {{ facts.month_label }}</h1>
+  <p>{{ facts.status }} · {{ facts.employees }} employees · demo data</p>
+  <ul>{% for bullet in bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>
+  {% for heading, rows, money in [
+      ("Payroll cost by month (AED)", facts.cost_by_month, true),
+      ("Cost by department (AED)", facts.cost_by_department, true),
+      ("Overtime hours by month", facts.ot_by_month, false)] %}
+    <h2>{{ heading }}</h2>
+    <table>
+      {% for label, value in rows %}
+        <tr><td>{{ label }}</td><td class="number">{{ "{:,.2f}".format(value) if money else "{:g}".format(value) }}</td></tr>
+      {% endfor %}
+    </table>
+  {% endfor %}
+</body>
+</html>

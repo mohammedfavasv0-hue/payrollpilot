@@ -14,3 +14,12 @@ A payroll automation web app for UAE companies. Portfolio project using dummy da
 
 ## Status
 In development.
+
+## AI review (optional)
+The app works without any API key ("AI: offline mode" uses template text).
+To turn the AI on, create a file named `.env` in this folder with:
+
+    ANTHROPIC_API_KEY=your-key-here
+
+Then restart the app. `.env` is ignored by git. The AI only writes text: all figures
+come from the calculation code. IBANs, WPS IDs and full names are not sent.

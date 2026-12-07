@@ -626,3 +626,73 @@ fieldset {
   color: var(--text);
   line-height: 1.7;
 }
+
+/* AI review and dashboard */
+.topbar-right,
+.ask-form {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.gap-top {
+  margin-top: 16px;
+}
+
+.ask-form {
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ask-form input {
+  flex: 1;
+}
+
+.chip-button {
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.explanation {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.issue-actions {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.issue .person-name a {
+  color: var(--text);
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 100px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.bar {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--blue);
+}
+
+.summary-list {
+  margin: 10px 0 0 18px;
+  line-height: 1.8;
+}
