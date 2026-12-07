@@ -11,7 +11,7 @@ import db
 import seed
 from payroll import ai, ai_checks, ai_text, fixes
 from payroll.insights import dashboard_facts
-from payroll.run import PayrollError, approve, build_lines, create_draft, load_run, previous_run
+from payroll.run import PayrollError, approve, create_draft, load_run, previous_run
 
 IBAN = "AE070330000000000000001"
 

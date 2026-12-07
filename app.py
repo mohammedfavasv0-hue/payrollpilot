@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import Flask, render_template, request
+from flask import Flask, request
 
 import advances
 import attendance
@@ -76,13 +76,6 @@ def layout_data():
             "ai_on": ai.is_on()}
 
 
-def add_page(group, title, url, endpoint):
-    def view():
-        return render_template("coming_soon.html", group=group, title=title)
-
-    app.add_url_rule(url, endpoint, view)
-
-
 dashboard.register(app, selected_month)
 employees.register(app, selected_month)
 attendance.register(app, selected_month)
@@ -92,12 +85,6 @@ payroll_pages.register(app, selected_month)
 incentive_pages.register(app, selected_month)
 output_pages.register(app, selected_month)
 settlement_pages.register(app, selected_month)
-
-# Pages that are not built yet.
-for group_name, items in MENU:
-    for page_title, page_url, page_endpoint in items:
-        if page_endpoint not in app.view_functions:
-            add_page(group_name, page_title, page_url, page_endpoint)
 
 
 if __name__ == "__main__":

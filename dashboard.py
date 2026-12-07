@@ -2,7 +2,7 @@
 from contextlib import closing
 from io import BytesIO
 
-from flask import render_template, request, send_file
+from flask import render_template, send_file
 from xhtml2pdf import pisa
 
 import db
