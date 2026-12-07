@@ -1,72 +1,73 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
+
+{% block actions %}
+  <a class="button" href="{{ url_for('employee_new', month=selected_month) }}">+ New employee</a>
+{% endblock %}
 
 {% block content %}
-<div class="summary-grid">
-  {% for label, value in summary %}
-    <div class="card">
-      <div class="card-label">{{ label }}</div>
-      <div class="card-value">{{ value }}</div>
-    </div>
-  {% endfor %}
-</div>
+{{ ui.cards(summary) }}
 
-<div class="card table-card">
-  <div class="toolbar">
-    <form method="get" class="filters">
-      <input type="hidden" name="month" value="{{ selected_month }}">
-      <input type="search" name="q" value="{{ search }}" placeholder="Search name, code or designation" aria-label="Search employees">
-      <select name="department" aria-label="Department" onchange="this.form.submit()">
-        <option value="">All departments</option>
-        {% for name in departments %}
-          <option {% if name == department %}selected{% endif %}>{{ name }}</option>
-        {% endfor %}
-      </select>
-      <button class="button secondary">Search</button>
-    </form>
-    <a class="button" href="{{ url_for('employee_new', month=selected_month) }}">Add employee</a>
+<div class="card table-card" data-table>
+  <div class="table-toolbar">
+    {{ ui.pick("department", "All departments", departments, department) }}
+    {{ ui.pick("status", "All statuses", ["Active", "Probation", "Review", "Left"]) }}
+    <input type="search" data-search value="{{ search }}" placeholder="Search name, code or designation" aria-label="Search employees">
   </div>
-
   <div class="table-scroll">
     <table>
       <thead>
         <tr>
-          <th>Employee</th><th>Department</th><th>Designation</th><th>Joining date</th>
-          <th class="number">Basic (AED)</th><th class="number">Total salary (AED)</th><th>Status</th><th></th>
+          <th>Code</th><th>Name</th><th>Department</th><th>Designation</th><th>Joining date</th>
+          <th class="number">Basic (AED)</th><th class="number">Total salary (AED)</th><th>Status</th>
         </tr>
       </thead>
       <tbody>
         {% for e in employees %}
-          <tr>
-            <td>
-              <div class="person">
-                <span class="avatar">{{ e.initials }}</span>
-                <div>
-                  <div class="person-name">{{ e.full_name }}</div>
-                  <div class="person-code">{{ e.emp_code }}</div>
-                </div>
-              </div>
-            </td>
+          <tr class="clickable" data-row data-drawer="d-{{ e.emp_code }}" data-department="{{ e.department }}" data-status="{{ e.label }}">
+            <td class="code">{{ e.emp_code }}</td>
+            <td><button type="button" class="link" data-open>{{ e.full_name }}</button></td>
             <td>{{ e.department }}</td>
             <td>{{ e.designation }}</td>
             <td>{{ e.joined }}</td>
-            <td class="number">{{ "{:,.2f}".format(e.basic_salary) }}</td>
-            <td class="number">{{ "{:,.2f}".format(e.total) }}</td>
-            <td>
-              {% if e.bank_problem %}
-                <span class="chip review" title="{{ e.bank_problem }}">Review</span>
-              {% elif e.status == "Left" %}
-                <span class="chip left">Left</span>
-              {% else %}
-                <span class="chip active-chip">Active</span>
-              {% endif %}
-            </td>
-            <td><a href="{{ url_for('employee_edit', emp_code=e.emp_code, month=selected_month) }}">Edit</a></td>
+            <td class="number">{{ e.basic_salary|money }}</td>
+            <td class="number">{{ e.total|money }}</td>
+            <td>{{ ui.status(e.label, {"Active": "ok", "Probation": "info", "Review": "warn"}.get(e.label, ""), e.bank_problem or "") }}</td>
           </tr>
         {% else %}
-          <tr><td colspan="8">No employees found.</td></tr>
+          <tr><td colspan="8">No employees yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {{ ui.footer() }}
+
+  {% for e in employees %}
+    <template id="d-{{ e.emp_code }}">
+      <h2>{{ e.full_name }}</h2>
+      <p class="muted">{{ e.emp_code }}</p>
+      <dl class="facts">
+        <dt>Status</dt><dd>{{ ui.status(e.label, {"Active": "ok", "Probation": "info", "Review": "warn"}.get(e.label, "")) }}</dd>
+        {% if e.bank_problem %}<dt>Bank problem</dt><dd class="error">{{ e.bank_problem }}</dd>{% endif %}
+        <dt>Department</dt><dd>{{ e.department }}</dd>
+        <dt>Designation</dt><dd>{{ e.designation or "–" }}</dd>
+        <dt>Project</dt><dd>{{ e.project or "–" }}</dd>
+        <dt>Joining date</dt><dd>{{ e.joined }}</dd>
+        <dt>Probation ends</dt><dd>{{ e.probation_end_date or "–" }}</dd>
+        <dt>Exit date</dt><dd>{{ e.exit_date or "–" }}</dd>
+        <dt>Basic (AED)</dt><dd class="number">{{ e.basic_salary|money }}</dd>
+        <dt>Housing (AED)</dt><dd class="number">{{ e.housing_allowance|money }}</dd>
+        <dt>Transport (AED)</dt><dd class="number">{{ e.transport_allowance|money }}</dd>
+        <dt>Other (AED)</dt><dd class="number">{{ e.other_allowance|money }}</dd>
+        <dt>Total (AED)</dt><dd class="number strong">{{ e.total|money }}</dd>
+        <dt>Bank</dt><dd>{{ e.bank_name or "–" }}</dd>
+        <dt>IBAN</dt><dd>{{ e.iban or "–" }}</dd>
+        <dt>WPS person ID</dt><dd>{{ e.wps_person_id or "–" }}</dd>
+      </dl>
+      <div class="form-actions">
+        <a class="button" href="{{ url_for('employee_edit', emp_code=e.emp_code, month=selected_month) }}">Edit</a>
+      </div>
+    </template>
+  {% endfor %}
 </div>
 {% endblock %}

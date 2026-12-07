@@ -104,7 +104,7 @@ To start again, use **Settings → Reset demo data** or `seed.py --reset`.
 
 ### Offline mode (no API key)
 
-No key is needed. The top bar shows **AI: offline mode**, explanations come from templates,
+No key is needed. The top bar shows **AI offline**, explanations come from templates,
 and the question box answers simple questions only.
 
 To turn the AI on, copy `.env.example` to `.env`, add your Anthropic API key and restart.
@@ -112,7 +112,7 @@ To turn the AI on, copy `.env.example` to `.env`, add your Anthropic API key and
 
 ## Tested
 
-99 automated tests. The AI is mocked, so tests make no API calls.
+102 automated tests. The AI is mocked, so tests make no API calls.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -t .

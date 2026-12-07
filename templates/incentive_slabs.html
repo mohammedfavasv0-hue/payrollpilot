@@ -2,33 +2,35 @@
 
 {% block content %}
 {% if errors %}<div class="notice failure"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-<form method="post" action="{{ url_for('incentive_slabs', scheme_id=scheme.id, month=selected_month) }}" class="card" novalidate>
-  <p class="details">
+<form method="post" action="{{ url_for('incentive_slabs', scheme_id=scheme.id, month=selected_month) }}" class="card form-card" novalidate>
+  <p>
     {% if scheme.scheme_type == "percent_of_value" %}From and To are achievement %. Rate is a % of the amount achieved. Leave To blank for no upper limit.
     {% elif scheme.scheme_type == "per_unit" %}From and To are units: From 40, To 60 pays units 41 to 60. Rate is AED per unit.
     {% elif scheme.scheme_type == "team_pool" %}Fill one row only: Rate is AED added to the pool per team unit.
     {% else %}Fill one row only: Rate is the fixed AED amount.{% endif %}
     <br>To keep the old rates for earlier months, set a later "Effective from" month.
   </p>
-  <div class="field">
-    <label for="effective_from">Effective from</label>
-    <input id="effective_from" name="effective_from" type="month" value="{{ starts }}">
+  <div class="form-grid">
+    <div class="field">
+      <label for="effective_from">Effective from</label>
+      <input id="effective_from" name="effective_from" type="month" value="{{ starts }}">
+    </div>
   </div>
-  <table>
-    <thead><tr><th>From</th><th>To</th><th>Rate</th></tr></thead>
+  <table class="slab-table">
+    <thead><tr><th class="number">From</th><th class="number">To</th><th class="number">Rate</th></tr></thead>
     <tbody>
       {% for row in rows %}
         <tr>
           {% for key in ["from", "to", "rate"] %}
-            <td><input name="{{ key }}{{ row }}" inputmode="decimal" value="{{ values.get(key ~ row, '') }}" aria-label="{{ key }} row {{ row + 1 }}"></td>
+            <td class="number"><input name="{{ key }}{{ row }}" inputmode="decimal" value="{{ values.get(key ~ row, '') }}" aria-label="{{ key }} row {{ row + 1 }}"></td>
           {% endfor %}
         </tr>
       {% endfor %}
     </tbody>
   </table>
   <div class="form-actions">
-    <button class="button">Save slabs</button>
     <a class="button secondary" href="{{ url_for('incentives', month=selected_month, scheme=scheme.id) }}">Cancel</a>
+    <button class="button">Save</button>
   </div>
 </form>
 {% endblock %}

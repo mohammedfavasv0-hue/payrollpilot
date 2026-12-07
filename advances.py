@@ -95,10 +95,10 @@ def register(app, selected_month):
         total_due = sum((d["instalment_due"] for items in due.values() for d in items), ZERO)
         outstanding = sum((a["balance"] for a in rows), ZERO)
         summary = [
-            ("Open advances", sum(a["status"] == "Open" for a in rows)),
-            ("Total outstanding", f"AED {outstanding:,.2f}"),
-            (f"Due in {month_label(month)}", f"AED {total_due:,.2f}"),
-            (f"Closed in {month[:4]}", closed_this_year),
+            ("Open advances", sum(a["status"] == "Open" for a in rows), f"Of {len(rows)} in total"),
+            ("Total outstanding", f"AED {outstanding:,.2f}", "Still to recover"),
+            (f"Due in {month_label(month)}", f"AED {total_due:,.2f}", "Next payroll deductions"),
+            (f"Closed in {month[:4]}", closed_this_year, "Fully repaid"),
         ]
         return render_template(
             "advances.html", group="Payroll", title="Advances & Loans",

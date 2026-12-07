@@ -1,51 +1,69 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
+
+{% block actions %}
+  <a class="button" href="{{ url_for('advance_new', month=selected_month) }}">+ New advance</a>
+{% endblock %}
 
 {% block content %}
-<div class="summary-grid">
-  {% for label, value in summary %}
-    <div class="card">
-      <div class="card-label">{{ label }}</div>
-      <div class="card-value">{{ value }}</div>
-    </div>
-  {% endfor %}
-</div>
+{{ ui.cards(summary) }}
 
-<div class="card table-card">
-  <div class="toolbar">
-    <span class="person-code">Click a row to see its recovery history.</span>
-    <a class="button" href="{{ url_for('advance_new', month=selected_month) }}">New advance</a>
+<div class="card table-card" data-table>
+  <div class="table-toolbar">
+    {{ ui.pick("type", "All types", ["Salary Advance", "Loan"]) }}
+    {{ ui.pick("status", "All statuses", ["Open", "Closed"]) }}
+    {{ ui.search("Search name or code") }}
   </div>
   <div class="table-scroll">
     <table>
       <thead>
         <tr>
-          <th>Employee</th><th>Type</th><th>Date given</th><th class="number">Amount</th>
-          <th class="number">Instalment</th><th class="number">Recovered</th>
-          <th class="number">Balance</th><th>Progress</th><th>Status</th>
+          <th>Code</th><th>Name</th><th>Type</th><th>Date given</th><th class="number">Amount (AED)</th>
+          <th class="number">Instalment (AED)</th><th class="number">Recovered (AED)</th>
+          <th class="number">Balance (AED)</th><th>Progress</th><th>Status</th>
         </tr>
       </thead>
       <tbody>
         {% for a in advances %}
-          {% set link = url_for('advance_detail', advance_id=a.id, month=selected_month) %}
-          <tr class="clickable" onclick="location.href = {{ link|tojson|forceescape }}">
-            <td>
-              <a class="person-name" href="{{ link }}">{{ a.full_name }}</a>
-              <div class="person-code">{{ a.emp_code }}</div>
-            </td>
+          <tr class="clickable" data-row data-drawer="d-{{ a.id }}" data-type="{{ a.type }}" data-status="{{ a.status }}">
+            <td class="code">{{ a.emp_code }}</td>
+            <td><button type="button" class="link" data-open>{{ a.full_name }}</button></td>
             <td>{{ a.type }}</td>
             <td>{{ a.given }}</td>
-            <td class="number">{{ "{:,.2f}".format(a.amount) }}</td>
-            <td class="number">{{ "{:,.2f}".format(a.monthly_instalment) }}</td>
-            <td class="number">{{ "{:,.2f}".format(a.recovered) }}</td>
-            <td class="number">{{ "{:,.2f}".format(a.balance) }}</td>
-            <td><progress max="100" value="{{ a.percent }}">{{ a.percent }}%</progress> {{ a.percent }}%</td>
-            <td><span class="chip {{ 'active-chip' if a.status == 'Open' else 'left' }}">{{ a.status }}</span></td>
+            <td class="number">{{ a.amount|money }}</td>
+            <td class="number">{{ a.monthly_instalment|money }}</td>
+            <td class="number">{{ a.recovered|money }}</td>
+            <td class="number">{{ a.balance|money }}</td>
+            <td><progress max="100" value="{{ a.percent }}" title="{{ a.percent }}%">{{ a.percent }}%</progress></td>
+            <td>{{ ui.status(a.status, "ok" if a.status == "Open" else "") }}</td>
           </tr>
         {% else %}
-          <tr><td colspan="9">No advances yet.</td></tr>
+          <tr><td colspan="10">No advances yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {{ ui.footer() }}
+
+  {% for a in advances %}
+    <template id="d-{{ a.id }}">
+      <h2>{{ a.full_name }}</h2>
+      <p class="muted">{{ a.emp_code }} · {{ a.type }}</p>
+      <dl class="facts">
+        <dt>Status</dt><dd>{{ ui.status(a.status, "ok" if a.status == "Open" else "") }}</dd>
+        <dt>Date given</dt><dd>{{ a.given }}</dd>
+        <dt>Recovery starts</dt><dd>{{ a.starts }}</dd>
+        <dt>Amount (AED)</dt><dd class="number">{{ a.amount|money }}</dd>
+        <dt>Instalment (AED)</dt><dd class="number">{{ a.monthly_instalment|money }}</dd>
+        <dt>Recovered (AED)</dt><dd class="number">{{ a.recovered|money }}</dd>
+        <dt>Balance (AED)</dt><dd class="number strong">{{ a.balance|money }}</dd>
+        <dt>Notes</dt><dd>{{ a.notes or "–" }}</dd>
+      </dl>
+      {# Advances cannot be edited; the history page is the next step. #}
+      <div class="form-actions">
+        <a class="button" href="{{ url_for('advance_detail', advance_id=a.id, month=selected_month) }}">Recovery history</a>
+      </div>
+    </template>
+  {% endfor %}
 </div>
 {% endblock %}

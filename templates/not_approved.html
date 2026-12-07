@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 
+{% block actions %}
+  <a class="button" href="{{ url_for('payroll_run', month=selected_month) }}">Go to Payroll Run</a>
+{% endblock %}
+
 {% block content %}
 <div class="card">
   <p>The payroll for {{ month_name }} is not approved yet. This page works after approval.</p>
-  <div class="form-actions">
-    <a class="button" href="{{ url_for('payroll_run', month=selected_month) }}">Go to Payroll Run</a>
-  </div>
 </div>
 {% endblock %}

@@ -2,14 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <style>
-    @page { size: A4; margin: 2cm; }
-    body { font-family: Helvetica; font-size: 10pt; }
-    h1 { color: #1D4ED8; font-size: 16pt; }
-    h2 { font-size: 12pt; }
-    td { padding: 3px; border-bottom: 1px solid #EAECF0; }
-    .number { text-align: right; }
-  </style>
+  <style>{{ css|safe }}</style>
 </head>
 <body>
   <h1>{{ company }}: payroll summary, {{ facts.month_label }}</h1>

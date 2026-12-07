@@ -1,24 +1,21 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
+
+{% block actions %}
+  <a class="button" href="{{ url_for('summary_pdf', month=selected_month) }}">Download summary PDF</a>
+{% endblock %}
 
 {% block content %}
-<div class="toolbar">
-  <div><strong>{{ facts.status }}</strong> · {{ facts.month_label }} · {{ facts.employees }} employees</div>
-  <a class="button secondary" href="{{ url_for('summary_pdf', month=selected_month) }}">Download summary PDF</a>
-</div>
+<p class="muted">{{ facts.status }} · {{ facts.month_label }} · {{ facts.employees }} employees</p>
+{% set summary = [] %}
+{% for label, value, change in cards %}
+  {% set _ = summary.append((label, "AED " ~ value|money, change)) %}
+{% endfor %}
+{{ ui.cards(summary) }}
 
-<div class="summary-grid">
-  {% for label, value, change in cards %}
-    <div class="card">
-      <div class="card-label">{{ label }}</div>
-      <div class="card-value">AED {{ "{:,.2f}".format(value) }}</div>
-      <div class="person-code">{{ change or "–" }}</div>
-    </div>
-  {% endfor %}
-</div>
-
-<div class="card gap-top">
+<div class="card">
   <h2>Monthly summary</h2>
-  <div class="person-code">{{ "Written by AI from the calculated figures" if from_ai else "Template summary from the calculated figures" }}</div>
+  <div class="muted">{{ "Written by AI from the calculated figures" if from_ai else "Template summary from the calculated figures" }}</div>
   <ul class="summary-list">
     {% for bullet in bullets %}<li>{{ bullet }}</li>{% endfor %}
   </ul>
@@ -28,12 +25,12 @@
   {% for heading, unit, rows in charts %}
     <div class="card">
       <h2>{{ heading }}</h2>
-      <div class="person-code">{{ unit }}</div>
+      <div class="muted">{{ unit }}</div>
       {% for label, value, width in rows %}
         <div class="bar-row">
           <span>{{ label }}</span>
-          <span><span class="bar" style="width: {{ width }}%"></span></span>
-          <span class="number">{{ "{:,.0f}".format(value) }}</span>
+          <svg class="bar" aria-hidden="true"><rect height="8" rx="2" width="{{ width }}%"/></svg>
+          <span class="number">{{ value|money }}</span>
         </div>
       {% else %}
         <p>No data for this month.</p>

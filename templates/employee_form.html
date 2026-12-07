@@ -21,7 +21,7 @@
 {% endmacro %}
 
 {% block content %}
-<form method="post" class="card" novalidate>
+<form method="post" class="card form-card" novalidate>
   <div class="form-grid">
     {{ field("full_name", "Full name") }}
     {{ choice("department", "Department", departments) }}
@@ -39,8 +39,8 @@
     {{ field("wps_person_id", "WPS person ID") }}
   </div>
   <div class="form-actions">
-    <button class="button">Save employee</button>
     <a class="button secondary" href="{{ url_for('employees', month=selected_month) }}">Cancel</a>
+    <button class="button">Save</button>
   </div>
 </form>
 {% endblock %}

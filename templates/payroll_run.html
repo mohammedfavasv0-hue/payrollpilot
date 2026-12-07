@@ -1,7 +1,24 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
-{% macro amount(value) %}{{ "{:,.2f}".format(value) }}{% endmacro %}
-{% macro chip(status) %}<span class="chip {{ {'Blocked': 'blocked', 'Blocker': 'blocked', 'Review': 'review', 'Ready': 'active-chip'}[status] }}">{{ status }}</span>{% endmacro %}
+{% set tones = {"Blocked": "bad", "Blocker": "bad", "Review": "warn", "Ready": "ok"} %}
+
+{% block actions %}
+  {% if run %}
+    {% if issues %}<a class="button secondary" href="#review">Review issues ({{ issues|length }})</a>{% endif %}
+    <a class="button secondary" href="{{ url_for('payroll_export', month=selected_month) }}">Export register (Excel)</a>
+  {% endif %}
+  {% if not run or run.status == "Draft" %}
+    <form method="post" action="{{ url_for('payroll_calculate', month=selected_month) }}">
+      <button class="button {{ 'secondary' if run }}">Run payroll</button>
+    </form>
+    <form method="post" action="{{ url_for('payroll_approve', month=selected_month) }}"
+          onsubmit="return confirm('Approve and lock this month? This cannot be undone.')">
+      <button class="button {{ 'secondary' if not run }}" {% if not run or blockers %}disabled{% endif %}
+              {% if blockers %}title="Fix {{ blockers }} blocked employee(s) first"{% endif %}>Approve</button>
+    </form>
+  {% endif %}
+{% endblock %}
 
 {% block content %}
 <ol class="stepper">
@@ -11,146 +28,118 @@
     </li>
   {% endfor %}
 </ol>
+<p class="muted">
+  {% if not run %}No payroll has been run for this month.
+  {% elif run.status == "Draft" %}{{ ui.status("Draft") }} · calculated {{ run.created_at[:10] }}. Press Run payroll again after any change.
+  {% else %}{{ ui.status(run.status, "ok") }} · approved on {{ run.approved_at[:10] }}, locked (read-only)
+  {% endif %}
+</p>
 
 {% if error %}<div class="notice failure">{{ error }}</div>{% endif %}
-{% if ai_failed %}<div class="notice demo gap-top">The AI could not be reached, so template explanations are shown.</div>{% endif %}
+{% if ai_failed %}<div class="notice info">The AI could not be reached, so template explanations are shown.</div>{% endif %}
 
-<div class="toolbar actions">
-  <div>
-    {% if not run %}No payroll has been run for this month.
-    {% elif run.status == "Draft" %}<strong>Draft</strong> · calculated {{ run.created_at[:10] }}. Press Run payroll again after any change.
-    {% else %}<strong>{{ run.status }}</strong> on {{ run.approved_at[:10] }} · locked (read-only)
-    {% endif %}
-  </div>
-  <div class="filters">
-    {% if not run or run.status == "Draft" %}
-      <form method="post" action="{{ url_for('payroll_calculate', month=selected_month) }}">
-        <button class="button">Run payroll</button>
-      </form>
-      <form method="post" action="{{ url_for('payroll_approve', month=selected_month) }}"
-            onsubmit="return confirm('Approve and lock this month? This cannot be undone.')">
-        <button class="button" {% if not run or blockers %}disabled{% endif %}
-                {% if blockers %}title="Fix {{ blockers }} blocked employee(s) first"{% endif %}>Approve</button>
-      </form>
-    {% endif %}
-    {% if run %}<a class="button secondary" href="{{ url_for('payroll_export', month=selected_month) }}">Export register (Excel)</a>{% endif %}
-  </div>
-</div>
-
-<div class="summary-grid">
-  {% for label, value, change in cards %}
-    <div class="card">
-      <div class="card-label">{{ label }}</div>
-      <div class="card-value">AED {{ amount(value) }}</div>
-      <div class="person-code">{{ change or "–" }}</div>
-    </div>
-  {% endfor %}
-</div>
+{% set summary = [] %}
+{% for label, value, change in cards %}
+  {% set _ = summary.append((label, "AED " ~ value|money, change)) %}
+{% endfor %}
+{{ ui.cards(summary) }}
 
 {% if run %}
-<div class="card gap-top" id="ask">
-  <h2>Ask about this payroll</h2>
+<div class="card" id="ask">
+  <div class="card-head"><h2>Ask about this payroll</h2></div>
   <form method="post" action="{{ url_for('payroll_ask', month=selected_month) }}" class="ask-form">
-    <input name="question" maxlength="300" required value="{{ question }}" placeholder="Type a question about this month">
-    <button class="button">Ask</button>
+    <input name="question" maxlength="300" required value="{{ question }}" placeholder="Type a question about this month" aria-label="Question">
+    <button class="button secondary">Ask</button>
   </form>
-  <div class="rule-chips">
+  <div class="examples">
     {% for example in examples %}
       <form method="post" action="{{ url_for('payroll_ask', month=selected_month) }}">
-        <button class="chip left chip-button" name="question" value="{{ example }}">{{ example }}</button>
+        <button class="suggestion" name="question" value="{{ example }}">{{ example }}</button>
       </form>
     {% endfor %}
   </div>
-  {% if answer %}<div class="notice demo summary">{{ answer }}</div>{% endif %}
+  {% if answer %}<div class="notice info">{{ answer }}</div>{% endif %}
 </div>
 
 <div class="run-layout">
-  <div class="card">
-    <div class="tabs">
-      {% for key, label, count in tabs %}
-        <a class="{{ 'active' if key == tab }}" href="{{ url_for('payroll_run', month=selected_month, tab=key) }}">{{ label }} ({{ count }})</a>
-      {% endfor %}
+  <div class="card table-card" data-table>
+    <div class="table-toolbar">
+      <nav class="tabs">
+        {% for key, label, count in tabs %}
+          <a class="{{ 'active' if key == tab }}" href="{{ url_for('payroll_run', month=selected_month, tab=key) }}">{{ label }} ({{ count }})</a>
+        {% endfor %}
+      </nav>
+      {{ ui.pick("department", "All departments", rows|map(attribute="department")|unique|sort) }}
+      {{ ui.search("Search name or code") }}
     </div>
     <div class="table-scroll">
       <table>
         <thead>
           <tr>
-            <th>Employee</th><th>Department</th><th class="number">Basic</th><th class="number">Allowances</th>
-            <th class="number">OT</th><th class="number">Incentive</th><th class="number">Deductions</th>
-            <th class="number">Net</th><th>Status</th>
+            <th>Code</th><th>Name</th><th>Department</th><th class="number">Basic (AED)</th><th class="number">Allow. (AED)</th>
+            <th class="number">OT (AED)</th><th class="number">Incentive (AED)</th><th class="number">Deduct. (AED)</th>
+            <th class="number">Net (AED)</th><th>Status</th>
           </tr>
         </thead>
+        {% set money_columns = ["basic_salary", "allowances", "ot", "incentive", "deductions", "net_pay"] %}
         <tbody>
           {% for l in rows %}
             {% set link = url_for('payroll_run', month=selected_month, tab=tab, emp=l.emp_code) %}
-            <tr class="clickable {{ 'chosen' if selected and selected.emp_code == l.emp_code }}"
-                onclick="location.href = {{ link|tojson|forceescape }}">
-              <td>
-                <a class="person-name" href="{{ link }}">{{ l.full_name }}</a>
-                <div class="person-code">{{ l.emp_code }}{% if l.payable_days is not none %} · pro-rata {{ l.payable_days }} days{% endif %}</div>
-              </td>
+            <tr data-row data-href="{{ link }}" data-department="{{ l.department }}"
+                class="clickable {{ 'chosen' if selected and selected.emp_code == l.emp_code }}">
+              <td class="code">{{ l.emp_code }}</td>
+              <td><a class="link" href="{{ link }}">{{ l.full_name }}</a>
+                {% if l.payable_days is not none %}<div class="muted">Pro-rata {{ l.payable_days }} days</div>{% endif %}</td>
               <td>{{ l.department }}</td>
-              <td class="number">{{ amount(l.basic_salary) }}</td>
-              <td class="number">{{ amount(l.allowances) }}</td>
-              <td class="number">{{ amount(l.ot) }}</td>
-              <td class="number">{{ amount(l.incentive) }}</td>
-              <td class="number">{{ amount(l.deductions) }}</td>
-              <td class="number"><strong>{{ amount(l.net_pay) }}</strong></td>
-              <td>{{ chip(l.status) }}</td>
+              {% for column in money_columns %}
+                <td class="number {{ 'strong' if loop.last }}" data-col="{{ column }}" data-value="{{ l[column] }}">{{ l[column]|money }}</td>
+              {% endfor %}
+              <td>{{ ui.status(l.status, tones[l.status]) }}</td>
             </tr>
           {% else %}
-            <tr><td colspan="9">No employees in this tab.</td></tr>
+            <tr><td colspan="10">No employees in this tab.</td></tr>
           {% endfor %}
         </tbody>
+        {% if rows %}
+          <tfoot>
+            <tr>
+              <td></td><td>Total</td><td></td>
+              {% for column in money_columns %}
+                <td class="number" data-total="{{ column }}">{{ rows|sum(attribute=column)|money }}</td>
+              {% endfor %}
+              <td></td>
+            </tr>
+          </tfoot>
+        {% endif %}
       </table>
     </div>
+    {{ ui.footer() }}
   </div>
 
-  <aside class="side-panel">
-    {% if selected %}
-      <div class="card" id="breakdown">
-        <div class="toolbar">
-          <h2>{{ selected.full_name }}</h2>
-          <a href="{{ url_for('payroll_run', month=selected_month, tab=tab) }}">Close</a>
-        </div>
-        {% for line in selected.breakdown %}
-          <div class="breakdown-line {{ 'total' if loop.last }}">
-            <div>
-              <div class="person-name">{{ line.label }}</div>
-              <div class="person-code">{{ line.formula }}</div>
-            </div>
-            <div class="number">{{ amount(line.amount) }}</div>
-          </div>
-        {% endfor %}
-        <div class="notice demo summary">
-          <strong>Explain this payslip</strong><br>{{ explanation }}
-        </div>
-      </div>
-    {% endif %}
-
-    <div class="card">
+  <section class="review-panel" id="review" aria-label="Review">
+    <div class="card issue">
       <h2>Review</h2>
       <p>{{ readiness }}% ready ({{ ready_count }} of {{ total }} employees)</p>
       <progress class="wide" max="100" value="{{ readiness }}">{{ readiness }}%</progress>
     </div>
     {% for issue in issues %}
       <div class="card issue">
-        {{ chip(issue.level) }}
+        {{ ui.status(issue.level, tones[issue.level]) }}
         {% if issue.emp_code %}
-          <div class="person-name"><a href="{{ url_for('payroll_run', month=selected_month, tab=tab, emp=issue.emp_code) }}">{{ issue.full_name }}</a></div>
+          <div class="strong"><a href="{{ url_for('payroll_run', month=selected_month, tab=tab, emp=issue.emp_code) }}">{{ issue.full_name }}</a></div>
         {% else %}
-          <div class="person-name">{{ issue.department }} department</div>
+          <div class="strong">{{ issue.department }} department</div>
         {% endif %}
         <div>{{ issue.reason }}</div>
-        <div class="explanation">{{ issue.explanation }}</div>
+        <div class="muted">{{ issue.explanation }}</div>
         {% if issue.fix and run.status == "Draft" %}
           {% set first = issue.full_name.split()[0] %}
-          {% set old = "{:,.2f}".format(issue.fix.old|float) %}
-          {% set new = "{:,.2f}".format(issue.fix.new|float) %}
-          <div class="filters issue-actions">
+          {% set old = issue.fix.old|money %}
+          {% set new = issue.fix.new|money %}
+          <div class="row">
             {% for action, label, question in [
-                ("fix", "Fix basic to " ~ new, "Change basic salary for " ~ issue.emp_code ~ " " ~ first ~ "?\n\nOld: AED " ~ old ~ "\nNew: AED " ~ new),
-                ("keep", "Keep as is", "Keep basic salary for " ~ issue.emp_code ~ " " ~ first ~ " at AED " ~ old ~ "?\n\nThe blocker becomes a review item and this is logged.")] %}
+                ("keep", "Keep as is", "Keep basic salary for " ~ issue.emp_code ~ " " ~ first ~ " at AED " ~ old ~ "?\n\nThe blocker becomes a review item and this is logged."),
+                ("fix", "Fix basic to " ~ new, "Change basic salary for " ~ issue.emp_code ~ " " ~ first ~ "?\n\nOld: AED " ~ old ~ "\nNew: AED " ~ new)] %}
               <form method="post" action="{{ url_for('payroll_decide', month=selected_month) }}"
                     onsubmit="return confirm({{ question|tojson|forceescape }})">
                 <input type="hidden" name="emp" value="{{ issue.emp_code }}">
@@ -162,24 +151,46 @@
         {% endif %}
       </div>
     {% else %}
-      <div class="card">No issues found.</div>
+      <div class="card issue">No issues found.</div>
     {% endfor %}
 
     {% if audit_log %}
-      <div class="card">
+      <div class="card issue">
         <h2>Change log</h2>
         {% for e in audit_log %}
           <div class="breakdown-line">
             <div>
-              <div class="person-name">{{ e.emp_code }} · {{ "Fixed" if e.action == "fix" else "Kept as is" }}</div>
-              <div class="person-code">{{ e.field.replace("_", " ") }}: {{ e.old_value }} → {{ e.new_value }}</div>
-              <div class="person-code">{{ e.user }} · {{ e.at }}</div>
+              <div class="strong">{{ e.emp_code }} · {{ "Fixed" if e.action == "fix" else "Kept as is" }}</div>
+              <div class="muted">{{ e.field.replace("_", " ") }}: {{ e.old_value|money }} → {{ e.new_value|money }}</div>
+              <div class="muted">{{ e.user }} · {{ e.at }}</div>
             </div>
           </div>
         {% endfor %}
       </div>
     {% endif %}
-  </aside>
+  </section>
 </div>
+
+{% if selected %}
+  <aside class="drawer" aria-label="Pay breakdown">
+    <div class="drawer-head">
+      <div><h2>{{ selected.full_name }}</h2><div class="muted">{{ selected.emp_code }} · {{ selected.department }}</div></div>
+      <a class="button secondary" href="{{ url_for('payroll_run', month=selected_month, tab=tab) }}">Close</a>
+    </div>
+    {% for line in selected.breakdown %}
+      <div class="breakdown-line {{ 'total' if loop.last }}">
+        <div>
+          <div class="strong">{{ line.label }}</div>
+          <div class="muted">{{ line.formula }}</div>
+        </div>
+        <div class="number">{{ line.amount|money }}</div>
+      </div>
+    {% endfor %}
+    <div class="notice info"><strong>Explain this payslip</strong><br>{{ explanation }}</div>
+    <div class="form-actions">
+      <a class="button" href="{{ url_for('employee_edit', emp_code=selected.emp_code, month=selected_month) }}">Edit employee</a>
+    </div>
+  </aside>
+{% endif %}
 {% endif %}
 {% endblock %}

@@ -10,7 +10,7 @@ from payroll import ai_text
 from payroll.insights import dashboard_facts, month_data
 from payroll.run import previous_run
 from payroll_pages import summary_cards
-from payslips import COMPANY
+from payslips import COMPANY, CSS_PATH
 
 
 def bars(pairs):
@@ -44,7 +44,9 @@ def register(app, selected_month):
 
     def summary_pdf():
         facts, bullets, _, _ = load(selected_month())
-        html = render_template("summary_pdf.html", facts=facts, bullets=bullets, company=COMPANY)
+        css = CSS_PATH.with_name("summary_pdf.css").read_text(encoding="utf-8")
+        html = render_template("summary_pdf.html", facts=facts, bullets=bullets,
+                               company=COMPANY, css=css)
         output = BytesIO()
         pisa.CreatePDF(html, dest=output)
         output.seek(0)

@@ -1,10 +1,12 @@
+from contextlib import closing
 from datetime import date
 
-from flask import Flask, request
+from flask import Flask, g, request
 
 import advances
 import attendance
 import dashboard
+import db
 import employees
 import incentive_pages
 import output_pages
@@ -16,7 +18,7 @@ from payroll import ai
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # largest upload: 2 MB
 
-DEFAULT_MONTH = "2026-11"
+FIRST_MONTH = "2026-11"  # used only when there is no data yet
 
 # Sidebar menu: (group name, [(page title, URL, endpoint name), ...])
 MENU = [
@@ -40,34 +42,37 @@ MENU = [
 ]
 
 
-def recent_months(count=12):
-    """Return (value, label) pairs, newest first, e.g. ("2026-12", "December 2026")."""
-    today = date.today()
-    year, month = today.year, today.month
-    months = []
-    for _ in range(count):
-        first_day = date(year, month, 1)
-        months.append((first_day.strftime("%Y-%m"), first_day.strftime("%B %Y")))
-        month -= 1
-        if month == 0:
-            year, month = year - 1, 12
-    return months
+def latest_payroll_month():
+    """The newest month in the data. Looked up once per request."""
+    if "latest_month" not in g:
+        with closing(db.connect()) as connection:
+            g.latest_month = db.latest_month(connection) or FIRST_MONTH
+    return g.latest_month
 
 
 def month_choices():
-    """The recent months, always including the default payroll month."""
-    months = recent_months()
-    if DEFAULT_MONTH not in [value for value, _ in months]:
-        year, month = map(int, DEFAULT_MONTH.split("-"))
-        months.append((DEFAULT_MONTH, date(year, month, 1).strftime("%B %Y")))
+    """(value, label) pairs, newest first: the month after the latest one and the 11 before."""
+    year, month = map(int, latest_payroll_month().split("-"))
+    newest = year * 12 + month  # one month after the latest
+    months = []
+    for number in range(newest, newest - 12, -1):
+        first_day = date(number // 12, number % 12 + 1, 1)
+        months.append((first_day.strftime("%Y-%m"), first_day.strftime("%B %Y")))
     return months
 
 
 def selected_month():
-    """The month picked in the top bar, or the default payroll month."""
+    """The month picked in the top bar, or the latest payroll month."""
     chosen = request.args.get("month")
-    return chosen if chosen in [value for value, _ in month_choices()] else DEFAULT_MONTH
+    if chosen in [value for value, _ in month_choices()]:
+        return chosen
+    return latest_payroll_month()
 
+
+@app.template_filter("money")
+def money(value):
+    """1234.5 -> "1,234.50"."""
+    return f"{float(value):,.2f}"
 
 @app.context_processor
 def layout_data():

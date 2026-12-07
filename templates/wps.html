@@ -1,67 +1,74 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
+
+{% block actions %}
+  {% if run.status == "Approved" %}
+    <form method="post" action="{{ url_for('wps_paid', month=selected_month) }}"
+          onsubmit="return confirm('Mark the whole payroll as paid, including anyone to be paid separately? This cannot be undone.')">
+      <button class="button secondary">Mark payroll as Paid</button>
+    </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('wps_generate', month=selected_month) }}"
+        onsubmit="setTimeout(function () { location.reload(); }, 1500)">
+    <button class="button" {% if not matches or not wps.records %}disabled{% endif %}>Generate file</button>
+  </form>
+{% endblock %}
 
 {% block content %}
-<div class="notice demo"><strong>Demo format.</strong> A simplified SIF-style file with dummy data. Do not send it to a bank.</div>
+<div class="notice info"><strong>Demo format.</strong> A simplified SIF-style file with dummy data. Do not send it to a bank.</div>
 {% if error %}<div class="notice failure">{{ error }}</div>{% endif %}
 
-<div class="summary-grid">
-  {% for label, value in [("Employees in file", wps.records|length), ("Total amount", "AED " ~ "{:,.2f}".format(wps.total)), ("Excluded", wps.excluded|length), ("File status", status)] %}
-    <div class="card"><div class="card-label">{{ label }}</div><div class="card-value">{{ value }}</div></div>
-  {% endfor %}
-</div>
-
-<div class="toolbar actions">
-  {% if matches %}
-    <div class="check-ok">✔ SCR total equals the sum of the EDR lines (AED {{ "{:,.2f}".format(wps.total) }})</div>
-  {% else %}
-    <div class="error">✖ SCR total does not match the EDR lines.</div>
-  {% endif %}
-  <div class="filters">
-    <form method="post" action="{{ url_for('wps_generate', month=selected_month) }}"
-          onsubmit="setTimeout(function () { location.reload(); }, 1500)">
-      <button class="button" {% if not matches or not wps.records %}disabled{% endif %}>Generate file</button>
-    </form>
-    {% if run.status == "Approved" %}
-      <form method="post" action="{{ url_for('wps_paid', month=selected_month) }}"
-            onsubmit="return confirm('Mark the whole payroll as paid, including anyone to be paid separately? This cannot be undone.')">
-        <button class="button secondary">Mark payroll as Paid</button>
-      </form>
-    {% endif %}
-  </div>
-</div>
+{{ ui.cards([
+  ("Employees in file", wps.records|length, "EDR lines"),
+  ("Total amount", "AED " ~ wps.total|money, "SCR total equals the EDR lines" if matches else "SCR total does not match", "" if matches else "warn"),
+  ("Excluded", wps.excluded|length, "Pay separately", "warn" if wps.excluded else ""),
+  ("File status", status, "Payroll " ~ run.status|lower)]) }}
 
 {% if wps.excluded %}
-  <div class="card table-card">
-    <h2>Pay separately</h2>
-    <table>
-      <thead><tr><th>Employee</th><th class="number">Net pay (AED)</th><th>Reason</th></tr></thead>
-      <tbody>
-        {% for e in wps.excluded %}
-          <tr><td>{{ e.full_name }} <span class="person-code">{{ e.emp_code }}</span></td><td class="number">{{ "{:,.2f}".format(e.net_pay) }}</td><td>{{ e.reason }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="card table-card" data-table>
+    <div class="table-toolbar"><h2>Pay separately</h2></div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Code</th><th>Name</th><th class="number">Net pay (AED)</th><th>Reason</th></tr></thead>
+        <tbody>
+          {% for e in wps.excluded %}
+            {% set link = url_for('employee_edit', emp_code=e.emp_code, month=selected_month) %}
+            <tr class="clickable" data-row data-href="{{ link }}">
+              <td class="code">{{ e.emp_code }}</td><td><a class="link" href="{{ link }}">{{ e.full_name }}</a></td>
+              <td class="number">{{ e.net_pay|money }}</td><td class="wrap">{{ e.reason }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ ui.footer() }}
   </div>
 {% endif %}
 
-<div class="card table-card">
-  <h2>File preview</h2>
+<div class="card table-card" data-table>
+  <div class="table-toolbar"><h2>File preview</h2>{{ ui.search("Search name") }}</div>
   <div class="table-scroll">
     <table>
       <thead>
-        <tr><th>Record</th><th>Employee</th><th>WPS person ID</th><th>Routing code</th><th>IBAN</th><th>Start</th><th>End</th>
-            <th class="number">Days</th><th class="number">Fixed</th><th class="number">Variable</th><th class="number">Unpaid days</th></tr>
+        <tr><th>Record</th><th>Name</th><th>WPS person ID</th><th>Routing code</th><th>IBAN</th><th>Start</th><th>End</th>
+            <th class="number">Days</th><th class="number">Fixed (AED)</th><th class="number">Variable (AED)</th><th class="number">Unpaid days</th></tr>
       </thead>
       <tbody>
         {% for r in wps.records %}
-          <tr><td>EDR</td><td>{{ r.full_name }}</td><td>{{ r.person_id }}</td><td>{{ r.routing_code }}</td><td>{{ r.iban }}</td>
-              <td>{{ r.start }}</td><td>{{ r.end }}</td><td class="number">{{ r.days }}</td>
-              <td class="number">{{ "{:,.2f}".format(r.fixed) }}</td><td class="number">{{ "{:,.2f}".format(r.variable) }}</td>
-              <td class="number">{{ "%g"|format(r.unpaid_days) }}</td></tr>
+          <tr data-row><td class="code">EDR</td><td class="strong">{{ r.full_name }}</td><td>{{ r.person_id }}</td><td>{{ r.routing_code }}</td><td>{{ r.iban }}</td>
+              <td>{{ r.start }}</td><td>{{ r.end }}</td><td class="number">{{ r.days|money }}</td>
+              <td class="number" data-col="fixed" data-value="{{ r.fixed }}">{{ r.fixed|money }}</td>
+              <td class="number" data-col="variable" data-value="{{ r.variable }}">{{ r.variable|money }}</td>
+              <td class="number">{{ r.unpaid_days|money }}</td></tr>
         {% endfor %}
       </tbody>
+      <tfoot><tr><td></td><td>Total</td><td colspan="6"></td>
+        <td class="number" data-total="fixed">{{ wps.records|sum(attribute="fixed")|money }}</td>
+        <td class="number" data-total="variable">{{ wps.records|sum(attribute="variable")|money }}</td><td></td></tr></tfoot>
     </table>
   </div>
-  <p class="details"><strong>Last line:</strong> <code>{{ wps.rows[-1]|join(",") }}</code></p>
+  {{ ui.footer() }}
 </div>
+
+<div class="card"><strong>Last line:</strong> <code>{{ wps.rows[-1]|join(",") }}</code></div>
 {% endblock %}

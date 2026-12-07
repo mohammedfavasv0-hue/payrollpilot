@@ -3,7 +3,7 @@
 {% block content %}
 {% if saved %}<div class="notice success">Settings saved.</div>{% endif %}
 {% if reset %}<div class="notice success">Demo data has been reset.</div>{% endif %}
-<form method="post" action="{{ url_for('settings', month=selected_month) }}" class="card" novalidate>
+<form method="post" action="{{ url_for('settings', month=selected_month) }}" class="card form-card" novalidate>
   <div class="form-grid">
     {% for key, info in number_settings.items() %}
       <div class="field">
@@ -38,10 +38,13 @@
       {% if errors.get("ot_base") %}<div class="error">{{ errors.ot_base }}</div>{% endif %}
     </div>
   </div>
-  <div class="form-actions"><button class="button">Save settings</button></div>
+  <div class="form-actions">
+    <a class="button secondary" href="{{ url_for('settings', month=selected_month) }}">Cancel</a>
+    <button class="button">Save</button>
+  </div>
 </form>
 
-<form method="post" action="{{ url_for('reset_demo', month=selected_month) }}" class="card gap-top"
+<form method="post" action="{{ url_for('reset_demo', month=selected_month) }}" class="card form-card"
       onsubmit="return confirm('Reset demo data? All employees, payroll runs, advances, incentives, settlements and the fix log are deleted and the dummy data is created again.')">
   <h2>Demo data</h2>
   <p>Start again with the original dummy data. Your changes are deleted. Settings are kept.</p>

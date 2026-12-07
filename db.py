@@ -537,3 +537,10 @@ def cached_answer(connection, key):
 def cache_answer(connection, key, answer, created_at):
     connection.execute("INSERT OR REPLACE INTO ai_cache (key, answer, created_at) VALUES (?, ?, ?)",
                        (key, answer, created_at))
+
+
+def latest_month(connection):
+    """The latest month with attendance input or a payroll run, or None."""
+    return connection.execute(
+        "SELECT MAX(month) FROM (SELECT month FROM monthly_inputs "
+        "UNION SELECT month FROM payroll_runs)").fetchone()[0]

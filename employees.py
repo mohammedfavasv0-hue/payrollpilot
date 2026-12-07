@@ -90,15 +90,21 @@ def month_end(month):
 def describe(row, as_of):
     """Add the values the list page shows."""
     employee = dict(row)
-    words = employee["full_name"].split()
-    employee["initials"] = "".join(word[0] for word in (words[:1] + words[1:][-1:])).upper()
+
     employee["total"] = total_salary(employee)
     employee["joined"] = date.fromisoformat(employee["joining_date"]).strftime("%d %b %Y")
     employee["bank_problem"] = iban_error(employee["iban"])
+    # On probation: employed at the month end, and probation ends after it.
     employee["on_probation"] = (
-        employee["status"] == "Active"
-        and employee["joining_date"] <= as_of <= employee["probation_end_date"]
+        employee["joining_date"] <= as_of < employee["probation_end_date"]
+        and not (employee["exit_date"] and employee["exit_date"] <= as_of)
     )
+    if employee["status"] == "Left":
+        employee["label"] = "Left"
+    elif employee["bank_problem"]:
+        employee["label"] = "Review"
+    else:
+        employee["label"] = "Probation" if employee["on_probation"] else "Active"
     return employee
 
 
@@ -111,25 +117,22 @@ def register(app, selected_month):
         as_of = month_end(selected_month())
         everyone = [describe(row, as_of) for row in rows]
 
-        search = request.args.get("q", "").strip()
-        department = request.args.get("department", "")
-        shown = [
-            e for e in everyone
-            if (not department or e["department"] == department)
-            and search.lower() in f"{e['full_name']} {e['emp_code']} {e['designation']}".lower()
-        ]
+        active = sum(e["status"] == "Active" for e in everyone)
+        bank = sum(bool(e["bank_problem"]) and e["status"] == "Active" for e in everyone)
         summary = [
-            ("Total employees", len(everyone)),
-            ("Active", sum(e["status"] == "Active" for e in everyone)),
-            ("On probation", sum(e["on_probation"] for e in everyone)),
-            ("Missing / invalid bank details",
-             sum(bool(e["bank_problem"]) and e["status"] == "Active" for e in everyone)),
+            ("Total employees", len(everyone), "In the employee master"),
+            ("Active", active, f"{len(everyone) - active} left"),
+            ("On probation", sum(e["on_probation"] for e in everyone),
+             f"At {date.fromisoformat(as_of):%d %b %Y}"),
+            ("Bank details to fix", bank, "Missing or invalid IBAN", "warn" if bank else ""),
         ]
+        # Search and filters run in the browser; ?q= from the top bar fills the box.
         return render_template(
             "employees.html", group="Overview", title="Employees", summary=summary,
-            employees=shown, departments=db.DEPARTMENTS, search=search, department=department,
+            employees=everyone, departments=db.DEPARTMENTS,
+            search=request.args.get("q", "").strip(),
+            department=request.args.get("department", ""),
         )
-
     def employee_form(emp_code=None):
         with closing(db.connect()) as connection:
             if emp_code:

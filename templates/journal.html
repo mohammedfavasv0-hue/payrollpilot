@@ -1,45 +1,63 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
-{% macro amount(value) %}{{ "{:,.2f}".format(value) if value else "" }}{% endmacro %}
+{% macro amount(value) %}{{ value|money if value else "" }}{% endmacro %}
+
+{% block actions %}
+  {% if chosen.balanced %}
+    <a class="button" href="{{ url_for('journal_csv', number=chosen.number, month=selected_month) }}">Export CSV for Zoho Books manual journal import</a>
+  {% endif %}
+{% endblock %}
 
 {% block content %}
-<div class="card">
-  <table>
-    <thead><tr><th>Number</th><th>Date</th><th>Description</th><th class="number">Debit (AED)</th><th class="number">Credit (AED)</th><th>Check</th></tr></thead>
-    <tbody>
-      {% for e in entries %}
-        <tr class="{{ 'chosen' if e.number == chosen.number }}">
-          <td><a href="{{ url_for('journal', entry=e.number, month=selected_month) }}">{{ e.number }}</a></td>
-          <td>{{ e.date }}</td>
-          <td>{{ e.notes }}</td>
-          <td class="number">{{ amount(e.debit) }}</td>
-          <td class="number">{{ amount(e.credit) }}</td>
-          <td><span class="chip {{ 'active-chip' if e.balanced else 'blocked' }}">{{ "Balanced" if e.balanced else "Not balanced" }}</span></td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+{{ ui.cards([
+  ("Entries", entries|length, "All months"),
+  ("Selected entry", chosen.number, chosen.date),
+  ("Debit", "AED " ~ chosen.debit|money, "Selected entry"),
+  ("Credit", "AED " ~ chosen.credit|money, "Balanced" if chosen.balanced else "Not balanced", "" if chosen.balanced else "warn")]) }}
 
 {% if not chosen.balanced %}
   <div class="notice failure">Debits and credits are not equal. Do not import this entry.</div>
 {% endif %}
 
 <div class="card table-card">
-  <div class="toolbar">
-    <h2>{{ chosen.number }} · {{ chosen.notes }}</h2>
-    {% if chosen.balanced %}
-      <a class="button secondary" href="{{ url_for('journal_csv', number=chosen.number, month=selected_month) }}">Export CSV for Zoho Books manual journal import</a>
-    {% endif %}
+  <div class="table-toolbar"><h2>{{ chosen.number }} · {{ chosen.notes }}</h2></div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Account</th><th>Cost centre</th><th class="number">Debit (AED)</th><th class="number">Credit (AED)</th></tr></thead>
+      <tbody>
+        {% for l in chosen.lines %}
+          <tr><td>{{ "Dr" if l.debit else "Cr" }} {{ l.account }}</td><td>{{ l.cost_centre }}</td><td class="number">{{ amount(l.debit) }}</td><td class="number">{{ amount(l.credit) }}</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><td>Total</td><td></td><td class="number">{{ amount(chosen.debit) }}</td><td class="number">{{ amount(chosen.credit) }}</td></tr></tfoot>
+    </table>
   </div>
-  <table>
-    <thead><tr><th>Account</th><th>Cost centre</th><th class="number">Debit (AED)</th><th class="number">Credit (AED)</th></tr></thead>
-    <tbody>
-      {% for l in chosen.lines %}
-        <tr><td>{{ "Dr" if l.debit else "Cr" }} {{ l.account }}</td><td>{{ l.cost_centre }}</td><td class="number">{{ amount(l.debit) }}</td><td class="number">{{ amount(l.credit) }}</td></tr>
-      {% endfor %}
-      <tr><td><strong>Total</strong></td><td></td><td class="number"><strong>{{ amount(chosen.debit) }}</strong></td><td class="number"><strong>{{ amount(chosen.credit) }}</strong></td></tr>
-    </tbody>
-  </table>
+</div>
+
+<div class="card table-card" data-table>
+  <div class="table-toolbar">
+    {{ ui.pick("kind", "All kinds", entries|map(attribute="kind")|unique|sort) }}
+    {{ ui.search("Search number or description") }}
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Number</th><th>Date</th><th>Description</th><th class="number">Debit (AED)</th><th class="number">Credit (AED)</th><th>Check</th></tr></thead>
+      <tbody>
+        {% for e in entries %}
+          {% set link = url_for('journal', entry=e.number, month=selected_month) %}
+          <tr data-row data-href="{{ link }}" data-kind="{{ e.kind }}" class="clickable {{ 'chosen' if e.number == chosen.number }}">
+            <td><a class="link" href="{{ link }}">{{ e.number }}</a></td>
+            <td>{{ e.date }}</td>
+            <td>{{ e.notes }}</td>
+            <td class="number">{{ amount(e.debit) }}</td>
+            <td class="number">{{ amount(e.credit) }}</td>
+            <td>{{ ui.status("Balanced" if e.balanced else "Not balanced", "ok" if e.balanced else "bad") }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ ui.footer() }}
 </div>
 {% endblock %}

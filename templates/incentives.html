@@ -1,138 +1,153 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
-{% macro amount(value) %}{{ "–" if value is none else "{:,.2f}".format(value) }}{% endmacro %}
+{% macro amount(value) %}{{ "–" if value is none else value|money }}{% endmacro %}
+{% set editable = scheme and not approved and not locked %}
+
+{% block actions %}
+  <a class="button {{ 'secondary' if editable }}" href="{{ url_for('incentive_new', month=selected_month) }}">+ New scheme</a>
+  {% if editable %}
+    <form method="post" action="{{ url_for('incentive_approve', scheme_id=scheme.id, month=selected_month) }}">
+      <button class="button">Approve scheme</button>
+    </form>
+  {% elif scheme and approved and not locked %}
+    <form method="post" action="{{ url_for('incentive_reopen', scheme_id=scheme.id, month=selected_month) }}">
+      <button class="button secondary">Reopen</button>
+    </form>
+  {% endif %}
+{% endblock %}
 
 {% block content %}
 {% if errors %}<div class="notice failure"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 {% if locked %}<div class="notice success">The payroll for this month is approved, so incentives are read-only.</div>{% endif %}
 
+{{ ui.cards([
+  ("Schemes", cards|length, "In this month"),
+  ("Approved", cards|selectattr("approved")|list|length, "Paid with payroll"),
+  ("Total calculated", "AED " ~ cards|sum(attribute="total")|money, "All schemes"),
+  ("Flags", flags|length, "See the list below")]) }}
+
 <div class="scheme-layout">
-  <nav class="side-panel">
+  <nav class="stack" aria-label="Schemes">
     {% for c in cards %}
       <a class="card scheme-card {{ 'selected' if scheme and c.id == scheme.id }}" href="{{ url_for('incentives', month=selected_month, scheme=c.id) }}">
-        <div class="person-code">{{ c.department }} · {{ types[c.scheme_type] }}</div>
-        <div class="person-name">{{ c.name }}</div>
+        <div class="muted">{{ c.department }} · {{ types[c.scheme_type] }}</div>
+        <div class="strong">{{ c.name }}</div>
         <div class="card-value">AED {{ amount(c.total) }}</div>
-        <span class="chip {{ 'active-chip' if c.approved else 'left' if not c.active else 'review' }}">{{ "Approved" if c.approved else "Inactive" if not c.active else "Draft" }}</span>
+        {{ ui.status("Approved" if c.approved else "Inactive" if not c.active else "Draft", "ok" if c.approved else "") }}
       </a>
     {% endfor %}
-    <a class="button secondary" href="{{ url_for('incentive_new', month=selected_month) }}">+ New scheme</a>
   </nav>
 
-  <div class="side-panel">
+  <div class="stack">
   {% if not scheme %}
     <div class="card">No incentive schemes for this month.</div>
   {% else %}
-    {% set editable = not approved and not locked %}
-    <div class="card">
-      <div class="toolbar">
-        <h2>{{ scheme.name }}</h2>
-        <div class="filters">
-          {% if editable %}
-            <form method="post" action="{{ url_for('incentive_approve', scheme_id=scheme.id, month=selected_month) }}">
-              <button class="button">Approve scheme</button>
-            </form>
-          {% elif approved and not locked %}
-            <form method="post" action="{{ url_for('incentive_reopen', scheme_id=scheme.id, month=selected_month) }}">
-              <button class="button secondary">Reopen</button>
-            </form>
-          {% endif %}
-        </div>
-      </div>
-      <form method="post" action="{{ url_for('incentive_rules', scheme_id=scheme.id, month=selected_month) }}">
-        <fieldset {% if not editable %}disabled{% endif %}>
-          <div class="form-grid">
-            {% set values = scheme %}
-            {% include "_scheme_rules.html" %}
-            <label><input type="checkbox" name="active" {% if scheme.active %}checked{% endif %}> Scheme is active</label>
-          </div>
-          <div class="form-actions"><button class="button secondary">Save rules</button></div>
-        </fieldset>
-      </form>
-    </div>
-
-    <div class="card">
-      <div class="toolbar">
-        <h2>Slabs</h2>
-        <a class="button secondary" href="{{ url_for('incentive_slabs', scheme_id=scheme.id, month=selected_month) }}">Edit slabs</a>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            {% if scheme.scheme_type == "percent_of_value" %}<th>From %</th><th>To %</th><th class="number">Rate (%)</th>
-            {% elif scheme.scheme_type == "per_unit" %}<th>Above units</th><th>Up to units</th><th class="number">AED per unit</th>
-            {% else %}<th></th><th></th><th class="number">{{ "AED per team unit" if scheme.scheme_type == "team_pool" else "Fixed AED" }}</th>{% endif %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for s in slabs %}
-            <tr>
-              {% if scheme.scheme_type in ["percent_of_value", "per_unit"] %}
-                <td>{{ "%g"|format(s.from_value) }}</td><td>{{ "no limit" if s.to_value is none else "%g"|format(s.to_value) }}</td>
-              {% else %}<td></td><td></td>{% endif %}
-              <td class="number">{{ "%g"|format(s.rate) }}</td>
-            </tr>
-          {% else %}
-            <tr><td colspan="3">No slabs yet. Press Edit slabs.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-
-    <div class="card">
-      <div class="toolbar">
-        <h2>Calculation{% if scheme.scheme_type == "team_pool" %} · team units: {{ "not entered" if team_units is none else "%g"|format(team_units) }}{% endif %}</h2>
-        <div class="filters">
+    <div class="card table-card" data-table>
+      <div class="table-toolbar">
+        <h2>{{ scheme.name }}{% if scheme.scheme_type == "team_pool" %} · team units: {{ "not entered" if team_units is none else team_units|money }}{% endif %}</h2>
+        <div class="row">
           <a class="button secondary" href="{{ url_for('incentive_template', scheme_id=scheme.id, month=selected_month) }}">Download template</a>
           {% if editable %}
-            <form method="post" enctype="multipart/form-data" class="filters" action="{{ url_for('incentive_upload', scheme_id=scheme.id, month=selected_month) }}">
-              <input type="file" name="file" accept=".xlsx" required aria-label="Achievements file">
-              <button class="button secondary">Upload achievements</button>
+            <form method="post" enctype="multipart/form-data" action="{{ url_for('incentive_upload', scheme_id=scheme.id, month=selected_month) }}">
+              <label class="button secondary file-button">Upload achievements
+                <input type="file" name="file" accept=".xlsx" required data-autosubmit>
+              </label>
             </form>
           {% endif %}
+          {{ ui.search("Search name") }}
         </div>
       </div>
       <div class="table-scroll">
         <table>
           <thead>
             <tr>
-              <th>Employee</th><th class="number">Target</th>
+              <th>Code</th><th>Name</th><th class="number">Target</th>
               <th class="number">{{ "Units" if scheme.scheme_type == "per_unit" else "Achieved" }}</th>
-              <th class="number">%</th><th class="number">Rate</th><th class="number">Earned</th>
-              <th class="number">Payable</th><th>Status</th>
+              <th class="number">%</th><th class="number">Rate</th><th class="number">Earned (AED)</th>
+              <th class="number">Payable (AED)</th><th>Status</th>
             </tr>
           </thead>
           <tbody>
             {% for r in rows %}
               {% set link = url_for('incentives', month=selected_month, scheme=scheme.id, emp=r.emp_code) %}
-              <tr class="clickable {{ 'chosen' if selected and selected.emp_code == r.emp_code }}" onclick="location.href = {{ link|tojson|forceescape }}">
-                <td><a class="person-name" href="{{ link }}">{{ r.full_name }}</a></td>
+              <tr data-row data-href="{{ link }}" class="clickable {{ 'chosen' if selected and selected.emp_code == r.emp_code }}">
+                <td class="code">{{ r.emp_code }}</td>
+                <td><a class="link" href="{{ link }}">{{ r.full_name }}</a></td>
                 <td class="number">{{ amount(r.target) }}</td>
                 <td class="number">{{ amount(r.units if scheme.scheme_type == "per_unit" else r.achieved) }}</td>
-                <td class="number">{{ "–" if r.percent is none else "%.1f"|format(r.percent) }}</td>
-                <td class="number">{{ "–" if r.rate is none else "%g"|format(r.rate|float) }}</td>
+                <td class="number">{{ amount(r.percent) }}</td>
+                <td class="number">{{ amount(r.rate) }}</td>
                 <td class="number">{{ amount(r.earned) }}</td>
-                <td class="number"><strong>{{ amount(r.payable) }}</strong></td>
-                <td><span class="chip {{ {'OK': 'active-chip', 'Capped': 'review', 'Below slab': 'left', 'Not eligible': 'blocked', 'No input': 'review'}[r.status] }}">{{ r.status }}</span></td>
+                <td class="number strong" data-col="payable" data-value="{{ r.payable }}">{{ amount(r.payable) }}</td>
+                <td>{{ ui.status(r.status, {'OK': 'ok', 'Capped': 'warn', 'Below slab': '', 'Not eligible': 'bad', 'No input': 'warn'}[r.status]) }}</td>
               </tr>
             {% else %}
-              <tr><td colspan="8">No employees to show.</td></tr>
+              <tr><td colspan="9">No employees to show.</td></tr>
             {% endfor %}
           </tbody>
+          {% if rows %}
+            <tfoot><tr><td></td><td>Total</td><td colspan="5"></td><td class="number" data-total="payable">{{ rows|sum(attribute="payable")|money }}</td><td></td></tr></tfoot>
+          {% endif %}
         </table>
       </div>
+      {{ ui.footer() }}
     </div>
 
     {% if selected %}
       <div class="card">
-        <h2>Explanation</h2>
-        <p class="details">{{ selected.explanation }}
+        <h2>Explanation · {{ selected.full_name }}</h2>
+        <p>{{ selected.explanation }}
           {% if selected.other_amount is not none %}
             <br>With <strong>{{ "Tiered" if scheme.slab_method == "Flat" else "Flat" }}</strong> slabs this would have been AED {{ amount(selected.other_amount) }} before any cap.
           {% endif %}
         </p>
       </div>
     {% endif %}
+
+    <div class="split">
+      <div class="card">
+        <div class="card-head"><h2>Rules</h2></div>
+        <form method="post" action="{{ url_for('incentive_rules', scheme_id=scheme.id, month=selected_month) }}">
+          <fieldset {% if not editable %}disabled{% endif %}>
+            <div class="form-grid">
+              {% set values = scheme %}
+              {% include "_scheme_rules.html" %}
+              <label class="check"><input type="checkbox" name="active" {% if scheme.active %}checked{% endif %}> Scheme is active</label>
+            </div>
+            <div class="form-actions"><button class="button secondary">Save rules</button></div>
+          </fieldset>
+        </form>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-toolbar">
+          <h2>Slabs</h2>
+          <a class="button secondary" href="{{ url_for('incentive_slabs', scheme_id=scheme.id, month=selected_month) }}">Edit slabs</a>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              {% if scheme.scheme_type == "percent_of_value" %}<th class="number">From %</th><th class="number">To %</th><th class="number">Rate (%)</th>
+              {% elif scheme.scheme_type == "per_unit" %}<th class="number">Above units</th><th class="number">Up to units</th><th class="number">Per unit (AED)</th>
+              {% else %}<th></th><th></th><th class="number">{{ "Per team unit (AED)" if scheme.scheme_type == "team_pool" else "Fixed (AED)" }}</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in slabs %}
+              <tr>
+                {% if scheme.scheme_type in ["percent_of_value", "per_unit"] %}
+                  <td class="number">{{ s.from_value|money }}</td><td class="number">{{ "no limit" if s.to_value is none else s.to_value|money }}</td>
+                {% else %}<td></td><td></td>{% endif %}
+                <td class="number">{{ s.rate|money }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3">No slabs yet. Press Edit slabs.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   {% endif %}
 
     <div class="card">

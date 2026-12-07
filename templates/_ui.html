@@ -1,0 +1,36 @@
+{# Pieces shared by the pages. #}
+
+{# items: (label, value, note) or (label, value, note, "warn") #}
+{% macro cards(items) %}
+<div class="summary-grid">
+  {% for item in items %}
+    <div class="card {{ item[3] if item|length > 3 }}">
+      <div class="card-label">{{ item[0] }}</div>
+      <div class="card-value">{{ item[1] }}</div>
+      <div class="card-note">{{ item[2] or "–" }}</div>
+    </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# tone: ok, warn, bad, info or "" (grey) #}
+{% macro status(text, tone="", title="") %}<span class="status {{ tone }}"{% if title %} title="{{ title }}"{% endif %}>{{ text }}</span>{% endmacro %}
+
+{% macro search(label="Search") %}<input type="search" data-search placeholder="{{ label }}" aria-label="{{ label }}">{% endmacro %}
+
+{% macro pick(name, label, options, chosen="") %}
+<select data-filter="{{ name }}" aria-label="{{ label }}" autocomplete="off">
+  <option value="">{{ label }}</option>
+  {% for option in options %}<option {% if option == chosen %}selected{% endif %}>{{ option }}</option>{% endfor %}
+</select>
+{% endmacro %}
+
+{% macro footer() %}
+<div class="table-footer">
+  <span data-showing></span>
+  <span class="row">
+    <button type="button" class="button secondary" data-prev>Prev</button>
+    <button type="button" class="button secondary" data-next>Next</button>
+  </span>
+</div>
+{% endmacro %}

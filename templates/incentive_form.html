@@ -2,7 +2,7 @@
 
 {% block content %}
 {% if errors %}<div class="notice failure"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-<form method="post" action="{{ url_for('incentive_new', month=selected_month) }}" class="card" novalidate>
+<form method="post" action="{{ url_for('incentive_new', month=selected_month) }}" class="card form-card" novalidate>
   <div class="form-grid">
     <div class="field">
       <label for="name">Scheme name</label>
@@ -24,8 +24,8 @@
     {% include "_scheme_rules.html" %}
   </div>
   <div class="form-actions">
-    <button class="button">Save and add slabs</button>
     <a class="button secondary" href="{{ url_for('incentives', month=selected_month) }}">Cancel</a>
+    <button class="button">Save and add slabs</button>
   </div>
 </form>
 {% endblock %}

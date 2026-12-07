@@ -1,0 +1,6 @@
+@page { size: A4; margin: 2cm; }
+body { font-family: Helvetica; font-size: 10pt; }
+h1 { color: #2563EB; font-size: 16pt; }
+h2 { font-size: 12pt; }
+td { padding: 3px; border-bottom: 1px solid #E3E6EB; }
+.number { text-align: right; }

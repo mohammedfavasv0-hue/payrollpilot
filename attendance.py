@@ -41,10 +41,11 @@ def register(app, selected_month):
         total_ot = sum(r["normal_ot_hours"] + r["premium_ot_hours"] for r in records)
         total_unpaid = sum(r["unpaid_leave_days"] for r in records)
         summary = [
-            ("Employees with input", len(records)),
-            ("Missing input", len(employees) - len(records)),
-            ("Total OT hours", f"{round(total_ot, 2):g}"),
-            ("Total unpaid leave days", f"{round(total_unpaid, 2):g}"),
+            ("Employees with input", len(records), f"Of {len(employees)} employed"),
+            ("Missing input", len(employees) - len(records), "Enter or upload",
+             "warn" if len(employees) > len(records) else ""),
+            ("Total OT hours", f"{total_ot:,.2f}", "Normal and premium"),
+            ("Total unpaid leave days", f"{total_unpaid:,.2f}", "Deducted from pay"),
         ]
         return render_template(
             "attendance.html", group="Overview", title="Attendance & OT",

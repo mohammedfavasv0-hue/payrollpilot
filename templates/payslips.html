@@ -1,28 +1,55 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
+
+{% block actions %}
+  <a class="button" href="{{ url_for('payslips_zip', month=selected_month) }}">Download all (ZIP)</a>
+{% endblock %}
 
 {% block content %}
-<div class="card">
-  <div class="toolbar">
-    <span class="person-code">{{ run.lines|length }} payslips · payroll {{ run.status|lower }}</span>
-    <a class="button" href="{{ url_for('payslips_zip', month=selected_month) }}">Download all (ZIP)</a>
+{{ ui.cards([
+  ("Payslips", run.lines|length, "Payroll " ~ run.status|lower),
+  ("Net pay", "AED " ~ run.lines|sum(attribute="net_pay")|money, "All payslips"),
+  ("Deductions", "AED " ~ (run.lines|sum(attribute="unpaid_deduction") + run.lines|sum(attribute="advance_recovery"))|money, "Unpaid leave and advances"),
+  ("Departments", run.lines|map(attribute="department")|unique|list|length, "On this payroll")]) }}
+
+<div class="card table-card" data-table>
+  <div class="table-toolbar">
+    {{ ui.pick("department", "All departments", run.lines|map(attribute="department")|unique|sort) }}
+    {{ ui.search("Search name or code") }}
   </div>
   <div class="table-scroll">
     <table>
-      <thead><tr><th>Employee</th><th>Department</th><th class="number">Net pay (AED)</th><th></th></tr></thead>
+      <thead><tr><th>Code</th><th>Name</th><th>Department</th><th class="number">Net pay (AED)</th></tr></thead>
       <tbody>
         {% for l in run.lines %}
-          <tr>
-            <td><div class="person-name">{{ l.full_name }}</div><div class="person-code">{{ l.emp_code }}</div></td>
+          <tr class="clickable" data-row data-drawer="d-{{ l.emp_code }}" data-department="{{ l.department }}">
+            <td class="code">{{ l.emp_code }}</td>
+            <td><button type="button" class="link" data-open>{{ l.full_name }}</button></td>
             <td>{{ l.department }}</td>
-            <td class="number">{{ "{:,.2f}".format(l.net_pay) }}</td>
-            <td>
-              <a href="{{ url_for('payslip', emp_code=l.emp_code, month=selected_month) }}" target="_blank">View</a> ·
-              <a href="{{ url_for('payslip', emp_code=l.emp_code, month=selected_month, download=1) }}">Download</a>
-            </td>
+            <td class="number" data-col="net" data-value="{{ l.net_pay }}">{{ l.net_pay|money }}</td>
           </tr>
         {% endfor %}
       </tbody>
+      <tfoot><tr><td></td><td>Total</td><td></td><td class="number" data-total="net">{{ run.lines|sum(attribute="net_pay")|money }}</td></tr></tfoot>
     </table>
   </div>
+  {{ ui.footer() }}
+
+  {% for l in run.lines %}
+    <template id="d-{{ l.emp_code }}">
+      <h2>{{ l.full_name }}</h2>
+      <p class="muted">{{ l.emp_code }} · {{ l.department }}</p>
+      {% for item in l.breakdown %}
+        <div class="breakdown-line {{ 'total' if loop.last }}">
+          <div><div class="strong">{{ item.label }}</div><div class="muted">{{ item.formula }}</div></div>
+          <div class="number">{{ item.amount|money }}</div>
+        </div>
+      {% endfor %}
+      <div class="form-actions">
+        <a class="button secondary" href="{{ url_for('payslip', emp_code=l.emp_code, month=selected_month) }}" target="_blank">View PDF</a>
+        <a class="button" href="{{ url_for('payslip', emp_code=l.emp_code, month=selected_month, download=1) }}">Download</a>
+      </div>
+    </template>
+  {% endfor %}
 </div>
 {% endblock %}

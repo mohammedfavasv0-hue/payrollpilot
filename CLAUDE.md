@@ -7,11 +7,13 @@ UAE payroll automation web app. Portfolio project, dummy data only.
 - No heavy frameworks.
 
 ## Design
-- White sidebar: Overview / Payroll / Accounting.
-- Top bar.
-- Fonts: Plus Jakarta Sans (headings), Inter (body).
-- Primary blue: `#1D4ED8`.
-- Status chips: Blocked / Review / Ready.
+"V3 accounting-software style". All colours and sizes are in `static/style.css`; no inline styles.
+- Dark sidebar (`#1E2433`, 220px): Overview / Payroll / Accounting.
+- Top bar 52px: company and month on the left; search, AI status, user on the right.
+- Font: Inter only. Primary blue `#2563EB`. Radius 6px. Spacing 4/8/12/16/24.
+- Status: coloured dot + text (Blocked / Review / Ready).
+- Shared pieces (cards, status, table toolbar and footer) are in `templates/_ui.html`;
+  table behaviour is in `static/ui.js`.
 
 ## Modules (build in this order)
 1. Employees master
