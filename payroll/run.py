@@ -134,6 +134,14 @@ def approve(connection, month, allow_blockers=False):
     db.set_run_approved(connection, run["id"], now())
 
 
+def mark_paid(connection, month):
+    """Record that an approved month has been paid. The caller commits."""
+    run = db.get_run(connection, month)
+    if not run or run["status"] != "Approved":
+        raise PayrollError("Only an approved payroll can be marked as paid.")
+    db.set_run_paid(connection, run["id"], now())
+
+
 def now():
     return datetime.now().isoformat(sep=" ", timespec="seconds")
 

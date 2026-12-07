@@ -586,3 +586,16 @@ fieldset {
   margin: 8px 0 0 18px;
   line-height: 1.8;
 }
+
+/* Outputs */
+.notice.demo {
+  margin: 0 0 16px;
+  background: var(--blue-light);
+  border-color: #B2CCFF;
+  color: var(--blue);
+}
+
+.check-ok {
+  color: #067647;
+  font-weight: 600;
+}

@@ -6,6 +6,7 @@ import advances
 import attendance
 import employees
 import incentive_pages
+import output_pages
 import payroll_pages
 import settings
 
@@ -86,6 +87,7 @@ settings.register(app, selected_month)
 advances.register(app, selected_month)
 payroll_pages.register(app, selected_month)
 incentive_pages.register(app, selected_month)
+output_pages.register(app, selected_month)
 
 # Pages that are not built yet.
 for group_name, items in MENU:

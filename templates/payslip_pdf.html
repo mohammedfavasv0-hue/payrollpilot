@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>{{ css|safe }}</style>
+</head>
+<body>
+  <h1>{{ company }}</h1>
+  <p>Payslip for {{ month_name }}</p>
+
+  <table>
+    <tr><td>Employee code</td><td>{{ line.emp_code }}</td><td>Department</td><td>{{ line.department }}</td></tr>
+    <tr><td>Name</td><td>{{ line.full_name }}</td><td>Designation</td><td>{{ line.designation }}</td></tr>
+    <tr><td>Joining date</td><td>{{ slip.joined }}</td><td>Bank</td><td>{{ slip.bank }}</td></tr>
+  </table>
+
+  <h2>Earnings</h2>
+  <table>
+    <tr><th width="75%">Item</th><th width="25%" class="amount">AED</th></tr>
+    {% for label, value in slip.earnings %}
+      <tr><td>{{ label }}</td><td class="amount">{{ "{:,.2f}".format(value) }}</td></tr>
+    {% endfor %}
+    <tr class="total"><td>Total earnings</td><td class="amount">{{ "{:,.2f}".format(slip.total_earnings) }}</td></tr>
+  </table>
+
+  <h2>Deductions</h2>
+  <table>
+    <tr><th width="75%">Item</th><th width="25%" class="amount">AED</th></tr>
+    {% for label, value in slip.deductions %}
+      <tr><td>{{ label }}</td><td class="amount">{{ "{:,.2f}".format(value) }}</td></tr>
+    {% endfor %}
+    <tr class="total"><td>Total deductions</td><td class="amount">{{ "{:,.2f}".format(slip.total_deductions) }}</td></tr>
+  </table>
+
+  <div class="net">Net pay: AED {{ "{:,.2f}".format(line.net_pay) }}</div>
+  <p>{{ slip.words }}</p>
+
+  <h2>How this was calculated</h2>
+  <table>
+    {% for item in slip.breakdown %}
+      <tr class="small">
+        <td width="22%">{{ item.label }}</td>
+        <td width="63%">{{ item.formula }}</td>
+        <td width="15%" class="amount">{{ "{:,.2f}".format(item.amount) }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+
+  <p class="small">Demo payslip with dummy data.</p>
+</body>
+</html>

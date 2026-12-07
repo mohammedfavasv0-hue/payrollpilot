@@ -11,6 +11,13 @@
         {% if errors.get(key) %}<div class="error">{{ errors[key] }}</div>{% endif %}
       </div>
     {% endfor %}
+    {% for key, info in text_settings.items() %}
+      <div class="field">
+        <label for="{{ key }}">{{ info[0] }}</label>
+        <input id="{{ key }}" name="{{ key }}" inputmode="numeric" value="{{ values[key] }}">
+        {% if errors.get(key) %}<div class="error">{{ errors[key] }}</div>{% endif %}
+      </div>
+    {% endfor %}
     <div class="field">
       <label for="ot_base">OT based on</label>
       <select id="ot_base" name="ot_base">

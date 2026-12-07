@@ -1,4 +1,5 @@
 """Settings page: the numbers payroll uses."""
+import re
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
 
@@ -18,6 +19,13 @@ NUMBER_SETTINGS = {
 }
 
 
+# key: (label, pattern, error). Digits only, because they go into the WPS file and its name.
+TEXT_SETTINGS = {
+    "employer_id": ("WPS employer ID", r"[0-9]{1,13}", "Enter 1 to 13 digits."),
+    "routing_code": ("WPS bank routing code", r"[0-9]{9}", "Enter 9 digits."),
+}
+
+
 def validate_settings(form):
     """Return (values to save, errors by key)."""
     values, errors = {}, {}
@@ -30,6 +38,10 @@ def validate_settings(form):
                 raise InvalidOperation
         except InvalidOperation:
             errors[key] = f"Enter a number from {lowest} to {highest}."
+    for key, (_, pattern, message) in TEXT_SETTINGS.items():
+        values[key] = form.get(key, "").strip()
+        if not re.fullmatch(pattern, values[key]):
+            errors[key] = message
     values["ot_base"] = form.get("ot_base", "")
     if values["ot_base"] not in OT_BASES:
         errors["ot_base"] = "Choose what OT is based on."
@@ -50,6 +62,7 @@ def register(app, selected_month):
         return render_template(
             "settings.html", group="Accounting", title="Settings", values=values,
             errors=errors, number_settings=NUMBER_SETTINGS, ot_bases=OT_BASES,
+            text_settings=TEXT_SETTINGS,
             saved=request.args.get("saved"),
         )
 

@@ -1,0 +1,58 @@
+@page {
+  size: a4 portrait;
+  margin: 1.6cm;
+}
+
+body {
+  font-family: Helvetica;
+  font-size: 10pt;
+  color: #101828;
+}
+
+h1 {
+  font-size: 18pt;
+  color: #1D4ED8;
+  margin: 0;
+}
+
+h2 {
+  font-size: 11pt;
+  margin: 14pt 0 4pt 0;
+}
+
+table {
+  width: 100%;
+}
+
+td,
+th {
+  padding: 3pt 4pt 1pt 4pt;
+  border-bottom: 0.5pt solid #EAECF0;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background-color: #EEF4FF;
+}
+
+.amount {
+  text-align: right;
+}
+
+.total td {
+  font-weight: bold;
+}
+
+.net {
+  margin-top: 14pt;
+  padding: 8pt;
+  background-color: #EEF4FF;
+  font-size: 13pt;
+  font-weight: bold;
+}
+
+.small {
+  font-size: 8.5pt;
+  color: #667085;
+}

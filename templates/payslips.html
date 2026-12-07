@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <span class="person-code">{{ run.lines|length }} payslips · payroll {{ run.status|lower }}</span>
+    <a class="button" href="{{ url_for('payslips_zip', month=selected_month) }}">Download all (ZIP)</a>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Employee</th><th>Department</th><th class="number">Net pay (AED)</th><th></th></tr></thead>
+      <tbody>
+        {% for l in run.lines %}
+          <tr>
+            <td><div class="person-name">{{ l.full_name }}</div><div class="person-code">{{ l.emp_code }}</div></td>
+            <td>{{ l.department }}</td>
+            <td class="number">{{ "{:,.2f}".format(l.net_pay) }}</td>
+            <td>
+              <a href="{{ url_for('payslip', emp_code=l.emp_code, month=selected_month) }}" target="_blank">View</a> ·
+              <a href="{{ url_for('payslip', emp_code=l.emp_code, month=selected_month, download=1) }}">Download</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

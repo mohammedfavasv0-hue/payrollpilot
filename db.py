@@ -137,7 +137,16 @@ DEFAULT_SETTINGS = {
     "premium_ot_premium": "50",
     "ot_base": "Basic salary",
     "ot_alert_limit": "40",
+    # Dummy values for the demo WPS file.
+    "employer_id": "0000000123456",
+    "routing_code": "000000001",
 }
+
+# Columns added after the first version of a table: (table, column, definition).
+ADDED_COLUMNS = [
+    ("payroll_runs", "paid_at", "TEXT NOT NULL DEFAULT ''"),
+    ("payroll_runs", "wps_generated_at", "TEXT NOT NULL DEFAULT ''"),
+]
 
 
 def connect(path=None):
@@ -145,6 +154,10 @@ def connect(path=None):
     connection = sqlite3.connect(path or DB_PATH)
     connection.row_factory = sqlite3.Row
     connection.executescript(SCHEMA)
+    for table, column, definition in ADDED_COLUMNS:
+        existing = [row["name"] for row in connection.execute(f"PRAGMA table_info({table})")]
+        if column not in existing:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
     return connection
 
 
@@ -368,3 +381,20 @@ def save_incentive_approval(connection, scheme_id, month, status, approved_at, r
         "INSERT OR REPLACE INTO incentive_approvals "
         "(scheme_id, month, status, approved_at, results) VALUES (?, ?, ?, ?, ?)",
         (scheme_id, month, status, approved_at, results))
+
+
+def locked_months(connection):
+    """Approved and paid months, newest first."""
+    rows = connection.execute(
+        "SELECT month FROM payroll_runs WHERE status <> 'Draft' ORDER BY month DESC")
+    return [row["month"] for row in rows]
+
+
+def set_run_paid(connection, run_id, paid_at):
+    connection.execute(
+        "UPDATE payroll_runs SET status = 'Paid', paid_at = ? WHERE id = ?", (paid_at, run_id))
+
+
+def set_wps_generated(connection, run_id, generated_at):
+    connection.execute(
+        "UPDATE payroll_runs SET wps_generated_at = ? WHERE id = ?", (generated_at, run_id))
