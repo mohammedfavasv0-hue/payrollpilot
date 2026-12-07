@@ -16,13 +16,14 @@
       <span class="brand-name">PayrollPilot</span>
     </div>
 
+    {% set current = active_page or request.endpoint %}
     <nav class="menu">
       {% for group_name, items in menu %}
         <div class="menu-group">{{ group_name }}</div>
         {% for page_title, page_url, page_endpoint in items %}
-          <a class="menu-item {% if request.endpoint == page_endpoint %}active{% endif %}"
+          <a class="menu-item {% if current == page_endpoint %}active{% endif %}"
              href="{{ url_for(page_endpoint, month=selected_month) }}"
-             {% if request.endpoint == page_endpoint %}aria-current="page"{% endif %}>{{ page_title }}</a>
+             {% if current == page_endpoint %}aria-current="page"{% endif %}>{{ page_title }}</a>
         {% endfor %}
       {% endfor %}
     </nav>
@@ -37,6 +38,10 @@
     <header class="topbar">
       <div class="breadcrumb">{{ group }} <span>/</span> <strong>{{ title }}</strong></div>
       <form method="get">
+        {# Keep the search and filter when the month changes. #}
+        {% for key, value in request.args.items() if key != "month" %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
         <label for="month">Month</label>
         <select id="month" name="month" onchange="this.form.submit()">
           {% for value, label in months %}

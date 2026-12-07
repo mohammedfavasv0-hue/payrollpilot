@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% macro field(name, label, type="text") %}
+  <div class="field">
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ data.get(name, '') }}">
+    {% if errors.get(name) %}<div class="error">{{ errors[name] }}</div>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro choice(name, label, options) %}
+  <div class="field">
+    <label for="{{ name }}">{{ label }}</label>
+    <select id="{{ name }}" name="{{ name }}">
+      {% for option in options %}
+        <option {% if data.get(name) == option %}selected{% endif %}>{{ option }}</option>
+      {% endfor %}
+    </select>
+    {% if errors.get(name) %}<div class="error">{{ errors[name] }}</div>{% endif %}
+  </div>
+{% endmacro %}
+
+{% block content %}
+<form method="post" class="card" novalidate>
+  <div class="form-grid">
+    {{ field("full_name", "Full name") }}
+    {{ choice("department", "Department", departments) }}
+    {{ field("designation", "Designation") }}
+    {{ field("project", "Project") }}
+    {{ field("joining_date", "Joining date", "date") }}
+    {{ field("probation_end_date", "Probation end date", "date") }}
+    {{ choice("status", "Status", statuses) }}
+    {{ field("exit_date", "Exit date (blank if active)", "date") }}
+    {% for name, label in money.items() %}
+      {{ field(name, label ~ " (AED)") }}
+    {% endfor %}
+    {{ field("bank_name", "Bank name") }}
+    {{ field("iban", "IBAN (AE + 21 digits)") }}
+    {{ field("wps_person_id", "WPS person ID") }}
+  </div>
+  <div class="form-actions">
+    <button class="button">Save employee</button>
+    <a class="button secondary" href="{{ url_for('employees', month=selected_month) }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

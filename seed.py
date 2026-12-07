@@ -1,0 +1,91 @@
+"""Fill payroll.db with 25 dummy employees. All names and bank details are made up.
+
+Run:  python seed.py          (only if the database is empty)
+      python seed.py --reset  (delete all employees and start again)
+"""
+import sys
+from datetime import date, timedelta
+
+from db import connect, insert_employee
+
+# name, department, designation, project, joined, basic, housing, transport, other
+EMPLOYEES = [
+    ("Ravi Menon", "Sales", "Senior Sales Engineer", "", "2021-03-14", 9000, 3500, 1200, 500),
+    ("Faisal Rahman", "Sales", "Sales Engineer", "", "2022-06-01", 7500, 2800, 1000, 300),
+    ("Neha Joshi", "Sales", "Sales Executive", "", "2023-09-10", 6000, 2200, 800, 200),
+    ("Anjali Nair", "Sales", "Sales Executive", "", "2024-02-05", 5500, 2000, 800, 0),
+    ("Sunil Pillai", "Projects", "Site Supervisor", "Al Quoz Rooftop PV", "2022-01-17", 6500, 2000, 800, 400),
+    ("Omar Al Farsi", "Projects", "Project Manager", "Jebel Ali Solar Carport", "2019-11-03", 15000, 6000, 2000, 1000),
+    ("Mark Villanueva", "Projects", "Electrical Engineer", "Al Quoz Rooftop PV", "2023-04-23", 8500, 3000, 1000, 0),
+    ("Bikash Thapa", "Projects", "PV Installer", "Jebel Ali Solar Carport", "2023-07-02", 2800, 800, 400, 200),
+    ("Imran Sheikh", "Projects", "PV Installer", "Al Quoz Rooftop PV", "2024-05-19", 2500, 800, 400, 200),
+    ("Mohammed Irfan", "Service", "Service Technician", "", "2022-10-09", 4000, 1500, 500, 200),
+    ("Joel Mathew", "Service", "O&M Engineer", "", "2021-08-22", 7000, 2500, 900, 0),
+    ("Samir Khoury", "Service", "Service Manager", "", "2020-02-11", 12000, 4800, 1500, 500),
+    ("Ahmed Hassan", "Accounts", "Accountant", "", "2020-08-01", 8000, 3000, 1000, 500),
+    ("Priya Sharma", "Accounts", "Accounts Assistant", "", "2024-01-08", 4500, 1800, 600, 0),
+    ("Maria Santos", "Accounts", "Finance Manager", "", "2021-05-30", 14000, 5500, 1800, 800),
+    ("Arun Kumar", "Production", "Production Supervisor", "", "2021-12-12", 5800, 1800, 700, 300),
+    ("Ramesh Yadav", "Production", "Assembly Technician", "", "2023-03-06", 2700, 800, 400, 150),
+    ("Nuwan Perera", "Production", "Quality Inspector", "", "2022-09-18", 3800, 1200, 500, 0),
+    ("Abdul Karim", "Production", "Machine Operator", "", "2026-08-16", 2600, 800, 400, 0),
+    ("Joseph Thomas", "Store", "Storekeeper", "", "2026-11-18", 3500, 1200, 500, 0),
+    ("Vijay Shetty", "Store", "Store Supervisor", "", "2020-06-15", 5000, 1800, 600, 200),
+    ("Fatima Zahra", "Admin", "HR Officer", "", "2022-04-04", 7000, 2800, 800, 0),
+    ("Grace Wanjiru", "Admin", "Receptionist", "", "2024-07-21", 3200, 1200, 500, 0),
+    ("Hassan Ali", "Admin", "Driver", "", "2021-01-10", 2900, 900, 400, 300),
+    ("Daniel Okafor", "Sales", "Business Development Executive", "", "2023-01-15", 6200, 2300, 900, 0),
+]
+
+NO_IBAN = {"Sunil Pillai"}
+SHORT_IBAN = {"Mohammed Irfan"}  # wrong length on purpose
+LEFT = {"Daniel Okafor": "2026-09-30"}
+BANKS = ["Emirates NBD", "ADCB", "Mashreq", "Dubai Islamic Bank", "RAKBANK"]
+
+
+def build_employee(number, row):
+    name, department, designation, project, joined, basic, housing, transport, other = row
+    iban = f"AE070330000000{number:09d}"  # AE + 21 digits
+    if name in NO_IBAN:
+        iban = ""
+    elif name in SHORT_IBAN:
+        iban = iban[:-2]
+    return {
+        "emp_code": f"EMP{number:03d}",
+        "full_name": name,
+        "department": department,
+        "designation": designation,
+        "project": project,
+        "joining_date": joined,
+        "exit_date": LEFT.get(name, ""),
+        # Probation is 6 months (about 182 days) from joining.
+        "probation_end_date": (date.fromisoformat(joined) + timedelta(days=182)).isoformat(),
+        "basic_salary": basic,
+        "housing_allowance": housing,
+        "transport_allowance": transport,
+        "other_allowance": other,
+        "bank_name": BANKS[number % len(BANKS)],
+        "iban": iban,
+        "wps_person_id": f"{10000000000000 + number}",
+        "status": "Left" if name in LEFT else "Active",
+    }
+
+
+def seed(connection, reset=False):
+    """Add the dummy employees. Returns False if data exists and reset is off."""
+    if connection.execute("SELECT COUNT(*) FROM employees").fetchone()[0] and not reset:
+        return False
+    with connection:
+        connection.execute("DELETE FROM employees")
+        for number, row in enumerate(EMPLOYEES, start=1):
+            insert_employee(connection, build_employee(number, row))
+    return True
+
+
+if __name__ == "__main__":
+    database = connect()
+    if seed(database, reset="--reset" in sys.argv):
+        print(f"Added {len(EMPLOYEES)} dummy employees.")
+    else:
+        print("Employees already exist. Use: python seed.py --reset")
+    database.close()

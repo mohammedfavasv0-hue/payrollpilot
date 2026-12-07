@@ -2,7 +2,11 @@ from datetime import date
 
 from flask import Flask, render_template, request
 
+import employees
+
 app = Flask(__name__)
+
+DEFAULT_MONTH = "2026-11"
 
 # Sidebar menu: (group name, [(page title, URL, endpoint name), ...])
 MENU = [
@@ -39,14 +43,25 @@ def recent_months(count=12):
     return months
 
 
+def month_choices():
+    """The recent months, always including the default payroll month."""
+    months = recent_months()
+    if DEFAULT_MONTH not in [value for value, _ in months]:
+        year, month = map(int, DEFAULT_MONTH.split("-"))
+        months.append((DEFAULT_MONTH, date(year, month, 1).strftime("%B %Y")))
+    return months
+
+
+def selected_month():
+    """The month picked in the top bar, or the default payroll month."""
+    chosen = request.args.get("month")
+    return chosen if chosen in [value for value, _ in month_choices()] else DEFAULT_MONTH
+
+
 @app.context_processor
 def layout_data():
     """Values that every page needs for the sidebar and top bar."""
-    months = recent_months()
-    selected = request.args.get("month")
-    if selected not in [value for value, _ in months]:
-        selected = months[0][0]
-    return {"menu": MENU, "months": months, "selected_month": selected}
+    return {"menu": MENU, "months": month_choices(), "selected_month": selected_month()}
 
 
 def add_page(group, title, url, endpoint):
@@ -58,9 +73,13 @@ def add_page(group, title, url, endpoint):
     app.add_url_rule(url, endpoint, view)
 
 
+employees.register(app, selected_month)
+
+# Pages that are not built yet.
 for group_name, items in MENU:
     for page_title, page_url, page_endpoint in items:
-        add_page(group_name, page_title, page_url, page_endpoint)
+        if page_endpoint not in app.view_functions:
+            add_page(group_name, page_title, page_url, page_endpoint)
 
 
 if __name__ == "__main__":
