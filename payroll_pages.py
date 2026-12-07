@@ -74,6 +74,8 @@ def current_step(run):
         return 0
     if run["status"] != "Draft":
         return 4
+    if any("not approved yet" in i["reason"] for line in run["lines"] for i in line["issues"]):
+        return 1
     return 2 if any(line["status"] == "Blocked" for line in run["lines"]) else 3
 
 

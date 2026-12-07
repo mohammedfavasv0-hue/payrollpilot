@@ -6,16 +6,17 @@ Run:  python seed.py          (adds whatever is missing, keeps your data)
 import sys
 from datetime import date, timedelta
 
-from db import (all_advances, connect, get_run, insert_advance, insert_employee, month_inputs,
-                next_emp_code, save_input)
+from db import (all_advances, all_schemes, connect, get_run, insert_advance, insert_employee,
+                month_inputs, next_emp_code, replace_slabs, save_incentive_input, save_input,
+                save_scheme)
 from payroll.advances import record_recovery
 from payroll.attendance_checks import employed_in_month
 from payroll.run import approve, create_draft
 
 # name, department, designation, project, joined, basic, housing, transport, other
 EMPLOYEES = [
-    ("Ravi Menon", "Sales", "Senior Sales Engineer", "", "2021-03-14", 9000, 3500, 1200, 500),
-    ("Faisal Rahman", "Sales", "Sales Engineer", "", "2022-06-01", 7500, 2800, 1000, 300),
+    ("Ravi Menon", "Sales", "Senior Sales Engineer", "", "2021-03-14", 10000, 3500, 1200, 500),
+    ("Faisal Rahman", "Sales", "Sales Engineer", "", "2022-06-01", 9000, 2800, 1000, 300),
     ("Neha Joshi", "Sales", "Sales Executive", "", "2023-09-10", 6000, 2200, 800, 200),
     ("Anjali Nair", "Sales", "Sales Executive", "", "2024-02-05", 5500, 2000, 800, 0),
     ("Sunil Pillai", "Projects", "Site Supervisor", "Al Quoz Rooftop PV", "2022-01-17", 6500, 2000, 800, 400),
@@ -183,11 +184,62 @@ def seed_history(connection):
     return True
 
 
+# (scheme rules, slabs, inputs by employee name; "" is the whole team)
+SCHEMES = [
+    ({"department": "Sales", "name": "Sales commission", "scheme_type": "percent_of_value",
+      "base": "Collected sales", "cap_type": "% of basic", "cap_value": 100,
+      "min_days_worked": 22, "exclude_probation": 1},
+     [(0, 80, 0), (80, 100, 1), (100, 120, 1.5), (120, None, 2)],
+     {"Ravi Menon": {"target": 500000, "achieved": 560000},
+      "Faisal Rahman": {"target": 450000, "achieved": 470000},
+      "Neha Joshi": {"target": 300000, "achieved": 390000},
+      "Anjali Nair": {"target": 400000, "achieved": 300000, "uncollected_value": 85000}}),
+    ({"department": "Projects", "name": "On-time project pool", "scheme_type": "team_pool",
+      "base": "On-time projects"},
+     [(0, None, 300)],
+     {"": {"units": 16}}),
+    ({"department": "Service", "name": "Service response bonus", "scheme_type": "per_unit",
+      "base": "Calls closed within 48 hours"},
+     [(0, None, 25)],
+     {"Mohammed Irfan": {"units": 38}, "Joel Mathew": {"units": 28},
+      "Samir Khoury": {"units": 0}}),
+    ({"department": "Accounts", "name": "Collections bonus", "scheme_type": "percent_of_value",
+      "base": "90+ day dues recovered"},
+     [(0, None, 0.5)],
+     {"Priya Sharma": {"achieved": 180000}, "Ahmed Hassan": {"achieved": 0},
+      "Maria Santos": {"achieved": 0}}),
+    ({"department": "Production", "name": "Production output bonus", "scheme_type": "per_unit",
+      "slab_method": "Tiered", "base": "Units above the standard of 40"},
+     [(40, 60, 10), (60, None, 20)],
+     {"Ramesh Yadav": {"units": 80}, "Nuwan Perera": {"units": 38},
+      "Abdul Karim": {"units": 32}, "Arun Kumar": {"units": 30}}),
+]
+
+
+def seed_incentives(connection):
+    """Add the November schemes, unapproved. Returns how many were added."""
+    if all_schemes(connection):
+        return 0
+    codes = dict(connection.execute("SELECT full_name, emp_code FROM employees").fetchall())
+    codes[""] = ""
+    with connection:
+        for rules, slabs, inputs in SCHEMES:
+            scheme_id = save_scheme(connection, {**rules, "effective_from": SEED_MONTH})
+            replace_slabs(connection, scheme_id, SEED_MONTH, slabs)
+            for name, values in inputs.items():
+                if name in codes:
+                    save_incentive_input(connection, scheme_id, SEED_MONTH, codes[name], values)
+    return len(SCHEMES)
+
+
 def seed(connection, reset=False):
     """Add the dummy employees. Returns False if data exists and reset is off."""
     if connection.execute("SELECT COUNT(*) FROM employees").fetchone()[0] and not reset:
         return False
     with connection:
+        for table in ("incentive_approvals", "incentive_inputs", "incentive_slabs",
+                      "incentive_schemes"):
+            connection.execute(f"DELETE FROM {table}")
         connection.execute("DELETE FROM payroll_lines")
         connection.execute("DELETE FROM payroll_runs")
         connection.execute("DELETE FROM advance_recoveries")
@@ -210,4 +262,5 @@ if __name__ == "__main__":
     print(f"Added {seed_advances(database)} advances.")
     if seed_history(database):
         print(f"Created the approved {HISTORY_MONTH} payroll run.")
+    print(f"Added {seed_incentives(database)} incentive schemes.")
     database.close()

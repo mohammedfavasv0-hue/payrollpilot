@@ -76,6 +76,54 @@ CREATE TABLE IF NOT EXISTS payroll_lines (
     PRIMARY KEY (run_id, emp_code)
 );
 
+CREATE TABLE IF NOT EXISTS incentive_schemes (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    department        TEXT NOT NULL,
+    name              TEXT NOT NULL,
+    scheme_type       TEXT NOT NULL,
+    slab_method       TEXT NOT NULL DEFAULT 'Flat',
+    base              TEXT NOT NULL DEFAULT '',
+    cap_type          TEXT NOT NULL DEFAULT 'None',
+    cap_value         REAL NOT NULL DEFAULT 0,
+    min_days_worked   REAL NOT NULL DEFAULT 0,
+    exclude_probation INTEGER NOT NULL DEFAULT 0,
+    effective_from    TEXT NOT NULL,
+    active            INTEGER NOT NULL DEFAULT 1
+);
+
+-- effective_from on slabs keeps old versions when rates change.
+CREATE TABLE IF NOT EXISTS incentive_slabs (
+    scheme_id      INTEGER NOT NULL REFERENCES incentive_schemes (id),
+    effective_from TEXT NOT NULL,
+    from_value     REAL NOT NULL,
+    to_value       REAL,
+    rate           REAL NOT NULL
+);
+
+-- emp_code '' holds team-wide values (team pool units).
+CREATE TABLE IF NOT EXISTS incentive_inputs (
+    emp_code          TEXT NOT NULL,
+    month             TEXT NOT NULL,
+    scheme_id         INTEGER NOT NULL REFERENCES incentive_schemes (id),
+    target            REAL,
+    achieved          REAL,
+    units             REAL,
+    kpi_met           INTEGER,
+    uncollected_value REAL,
+    team_days_worked  REAL,
+    PRIMARY KEY (emp_code, month, scheme_id)
+);
+
+-- results is the frozen calculation of an approved month.
+CREATE TABLE IF NOT EXISTS incentive_approvals (
+    scheme_id   INTEGER NOT NULL REFERENCES incentive_schemes (id),
+    month       TEXT NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft', 'Approved')),
+    approved_at TEXT NOT NULL DEFAULT '',
+    results     TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (scheme_id, month)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -242,3 +290,81 @@ def set_run_approved(connection, run_id, approved_at):
         "UPDATE payroll_runs SET status = 'Approved', approved_at = ? WHERE id = ?",
         (approved_at, run_id),
     )
+
+
+def all_schemes(connection):
+    rows = connection.execute("SELECT * FROM incentive_schemes ORDER BY id")
+    return [dict(row) for row in rows]
+
+
+def save_scheme(connection, scheme, scheme_id=None):
+    """Insert a scheme, or update it when scheme_id is given. Returns the id."""
+    if scheme_id:
+        changes = ", ".join(f"{column} = ?" for column in scheme)
+        connection.execute(f"UPDATE incentive_schemes SET {changes} WHERE id = ?",
+                           [*scheme.values(), scheme_id])
+        return scheme_id
+    columns = ", ".join(scheme)
+    marks = ", ".join("?" for _ in scheme)
+    return connection.execute(
+        f"INSERT INTO incentive_schemes ({columns}) VALUES ({marks})", list(scheme.values())
+    ).lastrowid
+
+
+def scheme_slabs(connection, scheme_id):
+    rows = connection.execute(
+        "SELECT * FROM incentive_slabs WHERE scheme_id = ? ORDER BY effective_from, from_value",
+        (scheme_id,))
+    return [dict(row) for row in rows]
+
+
+def replace_slabs(connection, scheme_id, effective_from, slabs):
+    """slabs is a list of (from_value, to_value, rate) for one version."""
+    connection.execute(
+        "DELETE FROM incentive_slabs WHERE scheme_id = ? AND effective_from = ?",
+        (scheme_id, effective_from))
+    connection.executemany(
+        "INSERT INTO incentive_slabs (scheme_id, effective_from, from_value, to_value, rate) "
+        "VALUES (?, ?, ?, ?, ?)",
+        [(scheme_id, effective_from, *slab) for slab in slabs])
+
+
+def move_slabs(connection, scheme_id, old_start, new_start):
+    connection.execute(
+        "UPDATE incentive_slabs SET effective_from = ? WHERE scheme_id = ? AND effective_from = ?",
+        (new_start, scheme_id, old_start))
+
+
+def incentive_inputs(connection, scheme_id, month):
+    rows = connection.execute(
+        "SELECT * FROM incentive_inputs WHERE scheme_id = ? AND month = ?", (scheme_id, month))
+    return {row["emp_code"]: dict(row) for row in rows}
+
+
+def save_incentive_input(connection, scheme_id, month, emp_code, values):
+    row = {"scheme_id": scheme_id, "month": month, "emp_code": emp_code, **values}
+    columns = ", ".join(row)
+    marks = ", ".join("?" for _ in row)
+    connection.execute(
+        f"INSERT OR REPLACE INTO incentive_inputs ({columns}) VALUES ({marks})",
+        list(row.values()))
+
+
+def delete_incentive_input(connection, scheme_id, month, emp_code):
+    connection.execute(
+        "DELETE FROM incentive_inputs WHERE scheme_id = ? AND month = ? AND emp_code = ?",
+        (scheme_id, month, emp_code))
+
+
+def get_incentive_approval(connection, scheme_id, month):
+    row = connection.execute(
+        "SELECT * FROM incentive_approvals WHERE scheme_id = ? AND month = ?",
+        (scheme_id, month)).fetchone()
+    return dict(row) if row else None
+
+
+def save_incentive_approval(connection, scheme_id, month, status, approved_at, results):
+    connection.execute(
+        "INSERT OR REPLACE INTO incentive_approvals "
+        "(scheme_id, month, status, approved_at, results) VALUES (?, ?, ?, ?, ?)",
+        (scheme_id, month, status, approved_at, results))

@@ -1,0 +1,32 @@
+{# Rule fields shared by the scheme panel and the new scheme form. "values" is the scheme. #}
+<div class="field">
+  <span>Slab method</span>
+  <div class="switch">
+    {% for method in methods %}
+      <label><input type="radio" name="slab_method" value="{{ method }}" {% if values.slab_method == method %}checked{% endif %}><span>{{ method }}</span></label>
+    {% endfor %}
+  </div>
+</div>
+<div class="field">
+  <label for="base">Base</label>
+  <input id="base" name="base" value="{{ values.base or '' }}" placeholder="e.g. Collected sales">
+</div>
+<div class="field">
+  <label for="cap_type">Cap</label>
+  <select id="cap_type" name="cap_type">
+    {% for option in cap_types %}<option {% if values.cap_type == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+  </select>
+</div>
+<div class="field">
+  <label for="cap_value">Cap value (% or AED)</label>
+  <input id="cap_value" name="cap_value" inputmode="decimal" value="{{ '%.12g'|format(values.cap_value) if values.cap_value else '' }}">
+</div>
+<div class="field">
+  <label for="min_days_worked">Minimum days worked</label>
+  <input id="min_days_worked" name="min_days_worked" inputmode="decimal" value="{{ '%g'|format(values.min_days_worked) if values.min_days_worked else '0' }}">
+</div>
+<div class="field">
+  <label for="effective_from">Effective from</label>
+  <input id="effective_from" name="effective_from" type="month" value="{{ values.effective_from }}">
+</div>
+<label><input type="checkbox" name="exclude_probation" {% if values.exclude_probation %}checked{% endif %}> Exclude employees on probation</label>

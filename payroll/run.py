@@ -12,6 +12,7 @@ from payroll.advances import balance, get_due_recoveries, record_recovery
 from payroll.attendance_checks import employed_in_month
 from payroll.calc import calculate_pay
 from payroll.checks import check_line, status_of
+from payroll.incentive_run import for_payroll
 from payroll.salary import SALARY_FIELDS, to_aed
 
 SNAPSHOT_FIELDS = ("emp_code", "full_name", "department", "designation", "joining_date",
@@ -48,6 +49,7 @@ def build_lines(connection, month):
     recoveries = month_recoveries(connection, month)
     previous = previous_run(connection, month)
     previous_basic = {l["emp_code"]: l["basic_salary"] for l in previous["lines"]} if previous else {}
+    incentives, pending = for_payroll(connection, month)  # only approved schemes are paid
 
     lines = []
     for row in connection.execute("SELECT * FROM employees ORDER BY emp_code").fetchall():
@@ -58,11 +60,12 @@ def build_lines(connection, month):
         record = inputs.get(code)
         items = recoveries.get(code, [])
         line = {field: employee[field] for field in SNAPSHOT_FIELDS}
-        line.update(calculate_pay(employee, record, month, settings, items))
+        line.update(calculate_pay(employee, record, month, settings, items,
+                                  incentives.get(code, 0)))
         line["advances"] = [{"advance_id": i["advance_id"], "amount": i["instalment_due"]}
                             for i in items]
         line["issues"] = check_line(line, previous_basic.get(code), record is not None,
-                                    float(settings["ot_alert_limit"]))
+                                    float(settings["ot_alert_limit"]), pending.get(code, []))
         line["status"] = status_of(line["issues"])
         lines.append(line)
     return lines

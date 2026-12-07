@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if errors %}<div class="notice failure"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="{{ url_for('incentive_new', month=selected_month) }}" class="card" novalidate>
+  <div class="form-grid">
+    <div class="field">
+      <label for="name">Scheme name</label>
+      <input id="name" name="name" value="{{ data.name or '' }}">
+    </div>
+    <div class="field">
+      <label for="department">Department</label>
+      <select id="department" name="department">
+        {% for option in departments %}<option {% if data.department == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="scheme_type">Type</label>
+      <select id="scheme_type" name="scheme_type">
+        {% for key, label in types.items() %}<option value="{{ key }}" {% if data.scheme_type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    {% set values = data %}
+    {% include "_scheme_rules.html" %}
+  </div>
+  <div class="form-actions">
+    <button class="button">Save and add slabs</button>
+    <a class="button secondary" href="{{ url_for('incentives', month=selected_month) }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

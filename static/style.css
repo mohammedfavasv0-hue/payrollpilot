@@ -525,3 +525,64 @@ progress.wide {
 .issue .person-name {
   margin-top: 6px;
 }
+
+/* Incentives */
+.scheme-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.scheme-card {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.scheme-card .card-value {
+  margin: 4px 0;
+  font-size: 18px;
+}
+
+.scheme-card.selected {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+
+fieldset {
+  border: 0;
+}
+
+.switch {
+  display: flex;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+}
+
+.switch span {
+  display: block;
+  padding: 7px 16px;
+  border: 1px solid var(--border);
+  background: #fff;
+  cursor: pointer;
+}
+
+.switch input:checked + span {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.switch input:focus-visible + span {
+  outline: 2px solid var(--blue);
+}
+
+.flags {
+  margin: 8px 0 0 18px;
+  line-height: 1.8;
+}

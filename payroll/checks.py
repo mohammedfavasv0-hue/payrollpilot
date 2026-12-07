@@ -9,7 +9,7 @@ REVIEW = "Review"
 BASIC_CHANGE_LIMIT = Decimal("30")  # percent
 
 
-def check_line(line, previous_basic, has_input, ot_limit):
+def check_line(line, previous_basic, has_input, ot_limit, pending_schemes=()):
     """Return [{"level", "reason"}], blockers first.
 
     previous_basic is the basic salary in the last approved month, or None.
@@ -41,6 +41,8 @@ def check_line(line, previous_basic, has_input, ot_limit):
     if to_aed(line["unpaid_deduction"]) > 0:
         add(REVIEW, f"Unpaid leave deducted: {line['unpaid_days']:g} days, "
                     f"AED {to_aed(line['unpaid_deduction']):,.2f}.")
+    for name in pending_schemes:
+        add(REVIEW, f"Incentive scheme {name} not approved yet.")
     return issues
 
 
