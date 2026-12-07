@@ -6,11 +6,13 @@ Run:  python seed.py          (adds whatever is missing, keeps your data)
 import sys
 from datetime import date, timedelta
 
-from db import (all_advances, all_schemes, connect, get_run, insert_advance, insert_employee,
+from db import (all_advances, all_schemes, all_settlements, provision_months, save_settlement,
+connect, get_run, insert_advance, insert_employee,
                 month_inputs, next_emp_code, replace_slabs, save_incentive_input, save_input,
                 save_scheme)
 from payroll.advances import record_recovery
 from payroll.attendance_checks import employed_in_month
+from payroll.provision import post_provision
 from payroll.run import approve, create_draft
 
 # name, department, designation, project, joined, basic, housing, transport, other
@@ -232,12 +234,29 @@ def seed_incentives(connection):
     return len(SCHEMES)
 
 
+def seed_gratuity(connection):
+    """Post October's provision and add Ahmed's draft resignation. Returns True if added."""
+    added = False
+    with connection:
+        if not provision_months(connection):
+            post_provision(connection, HISTORY_MONTH)
+            added = True
+        row = connection.execute(
+            "SELECT emp_code FROM employees WHERE full_name = 'Ahmed Hassan'").fetchone()
+        if row and not all_settlements(connection):
+            save_settlement(connection, {
+                "emp_code": row["emp_code"], "last_day": "2026-11-30",
+                "reason": "Resignation", "leave_days": 12})
+            added = True
+    return added
+
+
 def seed(connection, reset=False):
     """Add the dummy employees. Returns False if data exists and reset is off."""
     if connection.execute("SELECT COUNT(*) FROM employees").fetchone()[0] and not reset:
         return False
     with connection:
-        for table in ("incentive_approvals", "incentive_inputs", "incentive_slabs",
+        for table in ("settlements", "provision_lines", "incentive_approvals","incentive_inputs", "incentive_slabs",
                       "incentive_schemes"):
             connection.execute(f"DELETE FROM {table}")
         connection.execute("DELETE FROM payroll_lines")
@@ -263,4 +282,6 @@ if __name__ == "__main__":
     if seed_history(database):
         print(f"Created the approved {HISTORY_MONTH} payroll run.")
     print(f"Added {seed_incentives(database)} incentive schemes.")
+    if seed_gratuity(database):
+        print("Added the October gratuity provision and Ahmed's draft settlement.")
     database.close()

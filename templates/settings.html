@@ -19,6 +19,15 @@
       </div>
     {% endfor %}
     <div class="field">
+      <label for="cap_base">Gratuity cap based on</label>
+      <select id="cap_base" name="cap_base">
+        {% for option in cap_bases %}
+          <option {% if values.cap_base == option %}selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.get("cap_base") %}<div class="error">{{ errors.cap_base }}</div>{% endif %}
+    </div>
+    <div class="field">
       <label for="ot_base">OT based on</label>
       <select id="ot_base" name="ot_base">
         {% for option in ot_bases %}

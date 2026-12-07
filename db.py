@@ -124,6 +124,36 @@ CREATE TABLE IF NOT EXISTS incentive_approvals (
     PRIMARY KEY (scheme_id, month)
 );
 
+CREATE TABLE IF NOT EXISTS settlements (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    emp_code            TEXT NOT NULL REFERENCES employees (emp_code),
+    last_day            TEXT NOT NULL,
+    reason              TEXT NOT NULL,
+    leave_days          REAL NOT NULL DEFAULT 0,
+    unpaid_salary_days  REAL NOT NULL DEFAULT 0,
+    notice_pay          REAL NOT NULL DEFAULT 0,
+    other_deductions    REAL NOT NULL DEFAULT 0,
+    airfare             REAL NOT NULL DEFAULT 0,
+    earlier_unpaid_days REAL NOT NULL DEFAULT 0,
+    status              TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft', 'Approved', 'Paid')),
+    approved_at         TEXT NOT NULL DEFAULT '',
+    paid_at             TEXT NOT NULL DEFAULT '',
+    provision_held      REAL NOT NULL DEFAULT 0,
+    provision_month     TEXT NOT NULL DEFAULT '',
+    result              TEXT NOT NULL DEFAULT ''  -- frozen calculation once approved
+);
+
+-- Gratuity liability per employee at each posted month end.
+CREATE TABLE IF NOT EXISTS provision_lines (
+    month      TEXT NOT NULL,
+    emp_code   TEXT NOT NULL,
+    full_name  TEXT NOT NULL,
+    department TEXT NOT NULL,
+    liability  REAL NOT NULL,
+    movement   REAL NOT NULL,
+    PRIMARY KEY (month, emp_code)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -140,6 +170,7 @@ DEFAULT_SETTINGS = {
     # Dummy values for the demo WPS file.
     "employer_id": "0000000123456",
     "routing_code": "000000001",
+    "cap_base": "Total wage",  # what the 2-year gratuity cap is based on
 }
 
 # Columns added after the first version of a table: (table, column, definition).
@@ -398,3 +429,62 @@ def set_run_paid(connection, run_id, paid_at):
 def set_wps_generated(connection, run_id, generated_at):
     connection.execute(
         "UPDATE payroll_runs SET wps_generated_at = ? WHERE id = ?", (generated_at, run_id))
+
+
+def get_employee(connection, emp_code):
+    row = connection.execute("SELECT * FROM employees WHERE emp_code = ?", (emp_code,)).fetchone()
+    return dict(row) if row else None
+
+
+def unpaid_leave_total(connection, emp_code, up_to_month):
+    """Unpaid leave days recorded in the monthly inputs, up to and including a month."""
+    return connection.execute(
+        "SELECT COALESCE(SUM(unpaid_leave_days), 0) FROM monthly_inputs "
+        "WHERE emp_code = ? AND month <= ?", (emp_code, up_to_month)).fetchone()[0]
+
+
+def all_settlements(connection):
+    rows = connection.execute(
+        "SELECT s.*, e.full_name, e.department FROM settlements s "
+        "JOIN employees e ON e.emp_code = s.emp_code ORDER BY s.id DESC")
+    return [dict(row) for row in rows]
+
+
+def get_settlement(connection, settlement_id):
+    return next((s for s in all_settlements(connection) if s["id"] == settlement_id), None)
+
+
+def save_settlement(connection, values, settlement_id=None):
+    """Insert, or update when settlement_id is given. Returns the id."""
+    if settlement_id:
+        changes = ", ".join(f"{column} = ?" for column in values)
+        connection.execute(f"UPDATE settlements SET {changes} WHERE id = ?",
+                           [*values.values(), settlement_id])
+        return settlement_id
+    columns = ", ".join(values)
+    marks = ", ".join("?" for _ in values)
+    return connection.execute(
+        f"INSERT INTO settlements ({columns}) VALUES ({marks})", list(values.values())
+    ).lastrowid
+
+
+def provision_months(connection):
+    """Posted provision months, oldest first."""
+    rows = connection.execute("SELECT DISTINCT month FROM provision_lines ORDER BY month")
+    return [row["month"] for row in rows]
+
+
+def provision_for(connection, month):
+    rows = connection.execute(
+        "SELECT * FROM provision_lines WHERE month = ? ORDER BY emp_code", (month,))
+    return [dict(row) for row in rows]
+
+
+def insert_provision(connection, rows):
+    connection.executemany(
+        "INSERT INTO provision_lines (month, emp_code, full_name, department, liability, movement) "
+        "VALUES (:month, :emp_code, :full_name, :department, :liability, :movement)", rows)
+
+
+def delete_provision(connection, month):
+    connection.execute("DELETE FROM provision_lines WHERE month = ?", (month,))

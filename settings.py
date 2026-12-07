@@ -8,6 +8,7 @@ from flask import redirect, render_template, request, url_for
 import db
 
 OT_BASES = ["Basic salary", "Total salary"]
+CAP_BASES = ["Total wage", "Basic"]
 
 # key: (label, lowest, highest)
 NUMBER_SETTINGS = {
@@ -45,6 +46,9 @@ def validate_settings(form):
     values["ot_base"] = form.get("ot_base", "")
     if values["ot_base"] not in OT_BASES:
         errors["ot_base"] = "Choose what OT is based on."
+    values["cap_base"] = form.get("cap_base", "")
+    if values["cap_base"] not in CAP_BASES:
+        errors["cap_base"] = "Choose what the gratuity cap is based on."
     return values, errors
 
 
@@ -62,7 +66,7 @@ def register(app, selected_month):
         return render_template(
             "settings.html", group="Accounting", title="Settings", values=values,
             errors=errors, number_settings=NUMBER_SETTINGS, ot_bases=OT_BASES,
-            text_settings=TEXT_SETTINGS,
+            text_settings=TEXT_SETTINGS, cap_bases=CAP_BASES,
             saved=request.args.get("saved"),
         )
 

@@ -14,7 +14,9 @@ TYPES = ["Salary Advance", "Loan"]
 
 
 def month_label(month):
-    return date.fromisoformat(f"{month}-01").strftime("%b %Y")
+    """"2026-11" -> "Nov 2026". "2026-11-FS" is a recovery in a final settlement."""
+    label = date.fromisoformat(f"{month[:7]}-01").strftime("%b %Y")
+    return f"{label} (final settlement)" if month.endswith("-FS") else label
 
 
 def date_label(day):

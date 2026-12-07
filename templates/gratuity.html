@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="tabs">
+  {% for key, label in [("settlements", "Settlements"), ("new", "New settlement"), ("provision", "Provision")] %}
+    <a class="{{ 'active' if key == tab }}" href="{{ url_for('gratuity', month=selected_month, tab=key) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+{% if errors %}<div class="notice failure"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+{% if tab == "settlements" %}
+  <div class="card table-card">
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Employee</th><th>Reason</th><th>Last working day</th><th class="number">Total (AED)</th><th>Status</th><th>Due</th></tr></thead>
+        <tbody>
+          {% for s in settlements %}
+            <tr>
+              <td><a class="person-name" href="{{ url_for('gratuity', month=selected_month, tab='new', id=s.id) }}">{{ s.full_name }}</a><div class="person-code">{{ s.emp_code }}</div></td>
+              <td>{{ s.reason }}</td>
+              <td>{{ nice_date(s.last_day) }}</td>
+              <td class="number">{{ "{:,.2f}".format(s.total) }}</td>
+              <td><span class="chip {{ 'review' if s.status == 'Draft' else 'active-chip' }}">{{ s.status }}</span></td>
+              <td><span class="chip {{ s.countdown[1] }}">{{ s.countdown[0] }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6">No settlements yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif tab == "new" %}
+  <div class="settlement-layout">
+    <form id="settlement-form" method="post" class="card" novalidate
+          action="{{ url_for('gratuity_save', month=selected_month, id=settlement.id if settlement else none) }}"
+          data-preview="{{ url_for('gratuity_preview', month=selected_month, id=settlement.id if settlement else none) }}">
+      <fieldset {% if locked %}disabled{% endif %}>
+        <div class="form-grid">
+          <div class="field">
+            <label for="emp_code">Employee</label>
+            <select id="emp_code" name="emp_code">
+              <option value="">Choose…</option>
+              {% for e in employees %}<option value="{{ e.emp_code }}" {% if values.emp_code == e.emp_code %}selected{% endif %}>{{ e.full_name }} ({{ e.emp_code }})</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="last_day">Last working day</label>
+            <input id="last_day" name="last_day" type="date" value="{{ values.last_day or '' }}">
+          </div>
+          <div class="field">
+            <label for="reason">Reason</label>
+            <select id="reason" name="reason">{% for r in reasons %}<option {% if values.reason == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+          </div>
+          {% for key, info in numbers.items() %}
+            <div class="field">
+              <label for="{{ key }}">{{ info[0] }}</label>
+              <input id="{{ key }}" name="{{ key }}" inputmode="decimal" value="{{ '%.12g'|format(values[key]) if values[key] else '' }}">
+            </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="form-actions">
+        {% if not locked %}
+          <button class="button secondary" name="action" value="save">Save draft</button>
+          <button class="button" name="action" value="approve"
+                  onclick="return confirm('Approve this settlement? The employee will be marked as Left. This cannot be undone.')">Approve</button>
+        {% endif %}
+        {% if settlement %}<a class="button secondary" href="{{ url_for('gratuity_pdf', settlement_id=settlement.id, month=selected_month) }}">Download settlement PDF</a>{% endif %}
+      </div>
+      {% if settlement and not locked %}<p class="person-code">The PDF shows the saved draft.</p>{% endif %}
+    </form>
+
+    <div class="card">
+      <h2>Calculation{% if settlement %} · {{ settlement.status }}{% endif %}</h2>
+      <div id="result">
+        {% with errors=[] %}{% include "_settlement_result.html" %}{% endwith %}
+      </div>
+      {% if settlement and settlement.status == "Approved" %}
+        <form method="post" action="{{ url_for('gratuity_paid', settlement_id=settlement.id, month=selected_month) }}"
+              onsubmit="return confirm('Mark this settlement as paid?')">
+          <button class="button">Mark as paid</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+  {% if not locked %}<script src="{{ url_for('static', filename='settlement.js') }}"></script>{% endif %}
+
+{% else %}
+  <div class="summary-grid">
+    {% for label, value in [("Total liability", total), ("Previous posting", previous_total), ("Movement", movement)] %}
+      <div class="card"><div class="card-label">{{ label }}</div><div class="card-value">AED {{ "{:,.2f}".format(value) }}</div></div>
+    {% endfor %}
+  </div>
+  <div class="toolbar actions">
+    <div>{{ "Posted to the journal." if posted else "Preview only, not posted yet." }} Gratuity builds up from the first day here.</div>
+    <div class="filters">
+      {% if can_post %}
+        <form method="post" action="{{ url_for('gratuity_provision', action='post', month=selected_month) }}"
+              onsubmit="return confirm('Post this provision? Check salaries first.')">
+          <button class="button">Post provision</button>
+        </form>
+      {% elif latest == selected_month %}
+        <form method="post" action="{{ url_for('gratuity_provision', action='undo', month=selected_month) }}">
+          <button class="button secondary">Undo posting</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card table-card">
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Employee</th><th>Department</th><th class="number">Previous (AED)</th><th class="number">Liability (AED)</th><th class="number">Movement (AED)</th></tr></thead>
+        <tbody>
+          {% for r in rows %}
+            <tr><td>{{ r.full_name }} <span class="person-code">{{ r.emp_code }}</span></td><td>{{ r.department }}</td>
+                <td class="number">{{ "{:,.2f}".format(r.previous) }}</td><td class="number">{{ "{:,.2f}".format(r.liability) }}</td>
+                <td class="number">{{ "{:,.2f}".format(r.movement) }}</td></tr>
+          {% else %}
+            <tr><td colspan="5">No active employees at this month end.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

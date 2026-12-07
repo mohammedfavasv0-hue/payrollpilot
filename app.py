@@ -9,6 +9,7 @@ import incentive_pages
 import output_pages
 import payroll_pages
 import settings
+import settlement_pages
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # largest upload: 2 MB
@@ -88,6 +89,7 @@ advances.register(app, selected_month)
 payroll_pages.register(app, selected_month)
 incentive_pages.register(app, selected_month)
 output_pages.register(app, selected_month)
+settlement_pages.register(app, selected_month)
 
 # Pages that are not built yet.
 for group_name, items in MENU:

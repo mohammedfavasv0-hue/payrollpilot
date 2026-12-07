@@ -51,10 +51,16 @@ def build_lines(connection, month):
     previous_basic = {l["emp_code"]: l["basic_salary"] for l in previous["lines"]} if previous else {}
     incentives, pending = for_payroll(connection, month)  # only approved schemes are paid
 
+    # Salary already paid in a final settlement must not be paid again.
+    settled = {s["emp_code"] for s in db.all_settlements(connection)
+               if s["status"] != "Draft" and s["unpaid_salary_days"]
+               and s["last_day"][:7] == month}
+
     lines = []
     for row in connection.execute("SELECT * FROM employees ORDER BY emp_code").fetchall():
         employee = dict(row)
-        if not employed_in_month(employee["joining_date"], employee["exit_date"], month):
+        if (not employed_in_month(employee["joining_date"], employee["exit_date"], month)
+                or employee["emp_code"] in settled):
             continue
         code = employee["emp_code"]
         record = inputs.get(code)

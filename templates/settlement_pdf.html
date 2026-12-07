@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>{{ css|safe }}</style>
+</head>
+<body>
+  <h1>{{ company }}</h1>
+  <p>Final settlement ({{ settlement.status }})</p>
+
+  <table>
+    <tr><td>Employee</td><td>{{ panel.employee.full_name }} ({{ settlement.emp_code }})</td><td>Department</td><td>{{ panel.employee.department }}</td></tr>
+    <tr><td>Joining date</td><td>{{ panel.employee.joining_date }}</td><td>Last working day</td><td>{{ last_day }}</td></tr>
+    <tr><td>Reason</td><td>{{ settlement.reason }}</td><td>Pay by</td><td>{{ panel.result.due_date }}</td></tr>
+  </table>
+
+  <h2>Calculation</h2>
+  <table>
+    {% for label, detail, value in panel.lines %}
+      <tr {% if loop.last %}class="total"{% endif %}>
+        <td width="30%">{{ label }}</td>
+        <td width="52%">{{ detail }}</td>
+        <td width="18%" class="amount">{{ "" if value is none else "{:,.2f}".format(value) }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+
+  <h2>Summary</h2>
+  <p>{{ panel.summary }}</p>
+  <p class="small">{{ special_cases }}</p>
+  <p class="small">Demo document with dummy data.</p>
+</body>
+</html>

@@ -8,7 +8,9 @@ from flask import abort, redirect, render_template, request, send_file, url_for
 
 import db
 from payroll import journal as journals
+from payroll.provision import provision_entries
 from payroll.run import PayrollError, load_run, mark_paid
+from payroll.settlement_run import settlement_entries
 from payroll.wps import build_file, total_matches
 from payslips import file_name, month_label, payslip_pdf
 
@@ -117,6 +119,7 @@ def register(app, selected_month):
             months = db.locked_months(connection)
             entries = [entry for month in months
                        for entry in journals.entries_for_run(load_run(connection, month))]
+            entries += provision_entries(connection) + settlement_entries(connection)
         for entry in entries:
             entry["debit"], entry["credit"] = journals.totals(entry["lines"])
             entry["balanced"] = journals.is_balanced(entry["lines"])

@@ -1,0 +1,16 @@
+{% for error in errors %}<div class="error">{{ error }}</div>{% endfor %}
+{% if panel %}
+  <div class="rule-chips">
+    {% for text, good in panel.chips %}<span class="chip {{ 'active-chip' if good else 'review' }}">{{ text }}</span>{% endfor %}
+  </div>
+  {% for label, detail, value in panel.lines %}
+    <div class="breakdown-line {{ 'total' if loop.last }}">
+      <div><div class="person-name">{{ label }}</div><div class="person-code">{{ detail }}</div></div>
+      <div class="number">{{ "" if value is none else "{:,.2f}".format(value) }}</div>
+    </div>
+  {% endfor %}
+  <div class="notice demo summary">{{ panel.summary }}</div>
+  <p class="person-code">{{ special_cases }}</p>
+{% elif not errors %}
+  <p class="person-code">Choose an employee and last working day to see the calculation.</p>
+{% endif %}

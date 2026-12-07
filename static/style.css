@@ -599,3 +599,30 @@ fieldset {
   color: #067647;
   font-weight: 600;
 }
+
+/* Gratuity & settlement */
+.settlement-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+@media (max-width: 1100px) {
+  .settlement-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rule-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.notice.demo.summary {
+  margin: 12px 0;
+  color: var(--text);
+  line-height: 1.7;
+}
