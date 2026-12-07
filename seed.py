@@ -6,10 +6,11 @@ Run:  python seed.py          (adds whatever is missing, keeps your data)
 import sys
 from datetime import date, timedelta
 
-from db import (all_advances, connect, insert_advance, insert_employee, month_inputs,
-                save_input)
+from db import (all_advances, connect, get_run, insert_advance, insert_employee, month_inputs,
+                next_emp_code, save_input)
 from payroll.advances import record_recovery
 from payroll.attendance_checks import employed_in_month
+from payroll.run import approve, create_draft
 
 # name, department, designation, project, joined, basic, housing, transport, other
 EMPLOYEES = [
@@ -21,23 +22,25 @@ EMPLOYEES = [
     ("Omar Al Farsi", "Projects", "Project Manager", "Jebel Ali Solar Carport", "2019-11-03", 15000, 6000, 2000, 1000),
     ("Mark Villanueva", "Projects", "Electrical Engineer", "Al Quoz Rooftop PV", "2023-04-23", 8500, 3000, 1000, 0),
     ("Bikash Thapa", "Projects", "PV Installer", "Jebel Ali Solar Carport", "2023-07-02", 2800, 800, 400, 200),
-    ("Imran Ali","Projects", "PV Installer", "Al Quoz Rooftop PV", "2024-05-19", 2500, 800, 400, 200),
+    ("Imran Ali", "Projects", "PV Installer", "Al Quoz Rooftop PV", "2024-05-19", 2800, 800, 400, 200),
     ("Mohammed Irfan", "Service", "Service Technician", "", "2022-10-09", 4000, 1500, 500, 200),
     ("Joel Mathew", "Service", "O&M Engineer", "", "2021-08-22", 7000, 2500, 900, 0),
     ("Samir Khoury", "Service", "Service Manager", "", "2020-02-11", 12000, 4800, 1500, 500),
-    ("Ahmed Hassan", "Accounts", "Accountant", "", "2020-08-01", 8000, 3000, 1000, 500),
+    ("Ahmed Hassan", "Accounts", "Accountant", "", "2020-08-01", 8000, 3000, 1000, 0),
     ("Priya Sharma", "Accounts", "Accounts Assistant", "", "2024-01-08", 4500, 1800, 600, 0),
-    ("Maria Santos", "Accounts", "Finance Manager", "", "2021-05-30", 14000, 5500, 1800, 800),
+    ("Maria Santos", "Accounts", "Accounts Officer", "", "2021-05-30", 4500, 1800, 700, 0),
     ("Arun Kumar", "Production", "Production Supervisor", "", "2021-12-12", 5800, 1800, 700, 300),
     ("Ramesh Yadav", "Production", "Assembly Technician", "", "2023-03-06", 2700, 800, 400, 150),
     ("Nuwan Perera", "Production", "Quality Inspector", "", "2022-09-18", 3800, 1200, 500, 0),
     ("Abdul Karim", "Production", "Machine Operator", "", "2026-08-16", 2600, 800, 400, 0),
-    ("Joseph Thomas", "Store", "Storekeeper", "", "2026-11-18", 3500, 1200, 500, 0),
+    ("Joseph Thomas", "Store", "Storekeeper", "", "2026-11-18", 3500, 1400, 600, 0),
     ("Vijay Shetty", "Store", "Store Supervisor", "", "2020-06-15", 5000, 1800, 600, 200),
     ("Fatima Zahra", "Admin", "HR Officer", "", "2022-04-04", 7000, 2800, 800, 0),
     ("Grace Wanjiru", "Admin", "Receptionist", "", "2024-07-21", 3200, 1200, 500, 0),
     ("Hassan Ali", "Admin", "Driver", "", "2021-01-10", 2900, 900, 400, 300),
     ("Daniel Okafor", "Sales", "Business Development Executive", "", "2023-01-15", 6200, 2300, 900, 0),
+    # Basic is changed to 80,000 after the October payroll: a deliberate typo.
+    ("Rashid Khan", "Projects", "Site Engineer", "Jebel Ali Solar Carport", "2022-03-13", 8000, 3000, 1000, 0),
 ]
 
 NO_IBAN = {"Sunil Pillai"}
@@ -142,11 +145,51 @@ def seed_advances(connection):
     return added
 
 
+HISTORY_MONTH = "2026-10"
+HISTORY_OT = {"Ramesh Yadav": 18, "Bikash Thapa": 10, "Imran Ali": 20}
+
+
+def add_typo_employee(connection):
+    """Add Rashid Khan to a database seeded before this employee existed."""
+    if connection.execute("SELECT 1 FROM employees WHERE full_name = 'Rashid Khan'").fetchone():
+        return
+    code = next_emp_code(connection)
+    with connection:
+        insert_employee(connection, build_employee(int(code[3:]), EMPLOYEES[-1]))
+        save_input(connection, code, SEED_MONTH, {"days_worked": 30})
+
+
+def seed_history(connection):
+    """Create the approved October run, then make the salary typo.
+
+    Returns False if October already has a run.
+    """
+    if get_run(connection, HISTORY_MONTH):
+        return False
+    with connection:
+        if not month_inputs(connection, HISTORY_MONTH):
+            for employee in connection.execute("SELECT * FROM employees").fetchall():
+                if employed_in_month(employee["joining_date"], employee["exit_date"],
+                                     HISTORY_MONTH):
+                    save_input(connection, employee["emp_code"], HISTORY_MONTH, {
+                        "days_worked": 31,
+                        "normal_ot_hours": HISTORY_OT.get(employee["full_name"], 0)})
+        create_draft(connection, HISTORY_MONTH)
+        # Past history, so it is approved even though some bank details are bad.
+        approve(connection, HISTORY_MONTH, allow_blockers=True)
+        connection.execute(
+            "UPDATE employees SET basic_salary = 80000 "
+            "WHERE full_name = 'Rashid Khan' AND basic_salary = 8000")
+    return True
+
+
 def seed(connection, reset=False):
     """Add the dummy employees. Returns False if data exists and reset is off."""
     if connection.execute("SELECT COUNT(*) FROM employees").fetchone()[0] and not reset:
         return False
     with connection:
+        connection.execute("DELETE FROM payroll_lines")
+        connection.execute("DELETE FROM payroll_runs")
         connection.execute("DELETE FROM advance_recoveries")
         connection.execute("DELETE FROM advances")
         connection.execute("DELETE FROM monthly_inputs")
@@ -162,6 +205,9 @@ if __name__ == "__main__":
         print(f"Added {len(EMPLOYEES)} dummy employees.")
     else:
         print("Employees already exist (kept). Use --reset to start again.")
+    add_typo_employee(database)
     print(f"Added {seed_inputs(database)} monthly inputs for {SEED_MONTH}.")
     print(f"Added {seed_advances(database)} advances.")
+    if seed_history(database):
+        print(f"Created the approved {HISTORY_MONTH} payroll run.")
     database.close()

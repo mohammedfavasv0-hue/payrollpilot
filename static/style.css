@@ -399,3 +399,129 @@ progress {
   margin-bottom: 16px;
   line-height: 2;
 }
+
+/* Payroll run */
+h2 {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 16px;
+}
+
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-bottom: 16px;
+  list-style: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.stepper span {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.stepper .done span {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+}
+
+.stepper .current {
+  color: var(--blue);
+}
+
+.stepper .current span {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+
+.toolbar.actions {
+  margin-top: 16px;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.run-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+@media (max-width: 1200px) {
+  .run-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.tabs a {
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tabs a.active,
+.chosen {
+  background: var(--blue-light);
+  color: var(--blue);
+}
+
+.chip.blocked {
+  background: #FEF3F2;
+  color: #B42318;
+}
+
+.breakdown-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.breakdown-line.total {
+  border-bottom: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+progress.wide {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.issue {
+  display: block;
+  padding: 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.issue .person-name {
+  margin-top: 6px;
+}

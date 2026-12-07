@@ -5,6 +5,7 @@ from flask import Flask, render_template, request
 import advances
 import attendance
 import employees
+import payroll_pages
 import settings
 
 app = Flask(__name__)
@@ -82,6 +83,7 @@ employees.register(app, selected_month)
 attendance.register(app, selected_month)
 settings.register(app, selected_month)
 advances.register(app, selected_month)
+payroll_pages.register(app, selected_month)
 
 # Pages that are not built yet.
 for group_name, items in MENU:

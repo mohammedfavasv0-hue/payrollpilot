@@ -60,6 +60,22 @@ CREATE TABLE IF NOT EXISTS advance_recoveries (
     UNIQUE (advance_id, month)
 );
 
+CREATE TABLE IF NOT EXISTS payroll_runs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    month       TEXT NOT NULL UNIQUE,
+    status      TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft', 'Approved', 'Paid')),
+    created_at  TEXT NOT NULL,
+    approved_at TEXT NOT NULL DEFAULT ''
+);
+
+-- data is a JSON snapshot of the employee, every amount, the breakdown and the checks.
+CREATE TABLE IF NOT EXISTS payroll_lines (
+    run_id   INTEGER NOT NULL REFERENCES payroll_runs (id),
+    emp_code TEXT NOT NULL,
+    data     TEXT NOT NULL,
+    PRIMARY KEY (run_id, emp_code)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -184,4 +200,45 @@ def insert_recovery(connection, advance_id, month, amount):
     connection.execute(
         "INSERT INTO advance_recoveries (advance_id, month, amount_recovered) VALUES (?, ?, ?)",
         (advance_id, month, amount),
+    )
+
+
+def get_run(connection, month):
+    row = connection.execute("SELECT * FROM payroll_runs WHERE month = ?", (month,)).fetchone()
+    return dict(row) if row else None
+
+
+def last_locked_month(connection, month):
+    """The latest approved or paid month before the given one, or None."""
+    return connection.execute(
+        "SELECT MAX(month) FROM payroll_runs WHERE month < ? AND status <> 'Draft'", (month,)
+    ).fetchone()[0]
+
+
+def insert_run(connection, month, created_at):
+    return connection.execute(
+        "INSERT INTO payroll_runs (month, created_at) VALUES (?, ?)", (month, created_at)
+    ).lastrowid
+
+
+def run_line_data(connection, run_id):
+    rows = connection.execute(
+        "SELECT data FROM payroll_lines WHERE run_id = ? ORDER BY emp_code", (run_id,)
+    )
+    return [row["data"] for row in rows]
+
+
+def replace_run_lines(connection, run_id, lines):
+    """lines is a list of (emp_code, data)."""
+    connection.execute("DELETE FROM payroll_lines WHERE run_id = ?", (run_id,))
+    connection.executemany(
+        "INSERT INTO payroll_lines (run_id, emp_code, data) VALUES (?, ?, ?)",
+        [(run_id, emp_code, data) for emp_code, data in lines],
+    )
+
+
+def set_run_approved(connection, run_id, approved_at):
+    connection.execute(
+        "UPDATE payroll_runs SET status = 'Approved', approved_at = ? WHERE id = ?",
+        (approved_at, run_id),
     )

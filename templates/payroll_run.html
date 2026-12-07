@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% macro amount(value) %}{{ "{:,.2f}".format(value) }}{% endmacro %}
+{% macro chip(status) %}<span class="chip {{ {'Blocked': 'blocked', 'Blocker': 'blocked', 'Review': 'review', 'Ready': 'active-chip'}[status] }}">{{ status }}</span>{% endmacro %}
+
+{% block content %}
+<ol class="stepper">
+  {% for name in steps %}
+    <li class="{{ 'done' if loop.index0 < step else 'current' if loop.index0 == step else '' }}">
+      <span>{{ loop.index }}</span> {{ name }}
+    </li>
+  {% endfor %}
+</ol>
+
+{% if error %}<div class="notice failure">{{ error }}</div>{% endif %}
+
+<div class="toolbar actions">
+  <div>
+    {% if not run %}No payroll has been run for this month.
+    {% elif run.status == "Draft" %}<strong>Draft</strong> · calculated {{ run.created_at[:10] }}. Press Run payroll again after any change.
+    {% else %}<strong>{{ run.status }}</strong> on {{ run.approved_at[:10] }} · locked (read-only)
+    {% endif %}
+  </div>
+  <div class="filters">
+    {% if not run or run.status == "Draft" %}
+      <form method="post" action="{{ url_for('payroll_calculate', month=selected_month) }}">
+        <button class="button">Run payroll</button>
+      </form>
+      <form method="post" action="{{ url_for('payroll_approve', month=selected_month) }}"
+            onsubmit="return confirm('Approve and lock this month? This cannot be undone.')">
+        <button class="button" {% if not run or blockers %}disabled{% endif %}
+                {% if blockers %}title="Fix {{ blockers }} blocked employee(s) first"{% endif %}>Approve</button>
+      </form>
+    {% endif %}
+    {% if run %}<a class="button secondary" href="{{ url_for('payroll_export', month=selected_month) }}">Export register (Excel)</a>{% endif %}
+  </div>
+</div>
+
+<div class="summary-grid">
+  {% for label, value, change in cards %}
+    <div class="card">
+      <div class="card-label">{{ label }}</div>
+      <div class="card-value">AED {{ amount(value) }}</div>
+      <div class="person-code">{{ change or "–" }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+{% if run %}
+<div class="run-layout">
+  <div class="card">
+    <div class="tabs">
+      {% for key, label, count in tabs %}
+        <a class="{{ 'active' if key == tab }}" href="{{ url_for('payroll_run', month=selected_month, tab=key) }}">{{ label }} ({{ count }})</a>
+      {% endfor %}
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Employee</th><th>Department</th><th class="number">Basic</th><th class="number">Allowances</th>
+            <th class="number">OT</th><th class="number">Incentive</th><th class="number">Deductions</th>
+            <th class="number">Net</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in rows %}
+            {% set link = url_for('payroll_run', month=selected_month, tab=tab, emp=l.emp_code) %}
+            <tr class="clickable {{ 'chosen' if selected and selected.emp_code == l.emp_code }}"
+                onclick="location.href = {{ link|tojson|forceescape }}">
+              <td>
+                <a class="person-name" href="{{ link }}">{{ l.full_name }}</a>
+                <div class="person-code">{{ l.emp_code }}{% if l.payable_days is not none %} · pro-rata {{ l.payable_days }} days{% endif %}</div>
+              </td>
+              <td>{{ l.department }}</td>
+              <td class="number">{{ amount(l.basic_salary) }}</td>
+              <td class="number">{{ amount(l.allowances) }}</td>
+              <td class="number">{{ amount(l.ot) }}</td>
+              <td class="number">{{ amount(l.incentive) }}</td>
+              <td class="number">{{ amount(l.deductions) }}</td>
+              <td class="number"><strong>{{ amount(l.net_pay) }}</strong></td>
+              <td>{{ chip(l.status) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="9">No employees in this tab.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <aside class="side-panel">
+    {% if selected %}
+      <div class="card" id="breakdown">
+        <div class="toolbar">
+          <h2>{{ selected.full_name }}</h2>
+          <a href="{{ url_for('payroll_run', month=selected_month, tab=tab) }}">Close</a>
+        </div>
+        {% for line in selected.breakdown %}
+          <div class="breakdown-line {{ 'total' if loop.last }}">
+            <div>
+              <div class="person-name">{{ line.label }}</div>
+              <div class="person-code">{{ line.formula }}</div>
+            </div>
+            <div class="number">{{ amount(line.amount) }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Review</h2>
+      <p>{{ readiness }}% ready ({{ ready_count }} of {{ total }} employees)</p>
+      <progress class="wide" max="100" value="{{ readiness }}">{{ readiness }}%</progress>
+    </div>
+    {% for issue in issues %}
+      <a class="card issue" href="{{ url_for('payroll_run', month=selected_month, tab=tab, emp=issue.emp_code) }}">
+        {{ chip(issue.level) }}
+        <div class="person-name">{{ issue.full_name }}</div>
+        <div>{{ issue.reason }}</div>
+      </a>
+    {% else %}
+      <div class="card">No issues found.</div>
+    {% endfor %}
+  </aside>
+</div>
+{% endif %}
+{% endblock %}
