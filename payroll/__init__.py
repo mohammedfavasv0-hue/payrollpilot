@@ -1,1 +1,1 @@
-"""Payroll rules and calculations. No Flask or database code in this package."""
+"""Payroll rules and calculations. No Flask code or SQL in this package (database access goes through db.py)."""

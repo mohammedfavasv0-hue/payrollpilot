@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% macro error(name) %}
+  {% if errors.get(name) %}<div class="error">{{ errors[name] }}</div>{% endif %}
+{% endmacro %}
+
+{% block content %}
+<form method="post" action="{{ url_for('advance_new', month=selected_month) }}" class="card" novalidate>
+  <div class="form-grid">
+    <div class="field">
+      <label for="emp_code">Employee</label>
+      <select id="emp_code" name="emp_code">
+        <option value="">Choose…</option>
+        {% for e in employees %}
+          <option value="{{ e.emp_code }}" {% if data.get('emp_code') == e.emp_code %}selected{% endif %}>{{ e.full_name }} ({{ e.emp_code }})</option>
+        {% endfor %}
+      </select>
+      {{ error("emp_code") }}
+    </div>
+    <div class="field">
+      <label for="type">Type</label>
+      <select id="type" name="type">
+        {% for option in types %}<option {% if data.get('type') == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+      </select>
+      {{ error("type") }}
+    </div>
+    {% for name, label, kind in [("date_given", "Date given", "date"), ("amount", "Amount (AED)", "text"), ("monthly_instalment", "Monthly instalment (AED)", "text"), ("start_month", "Start month", "month"), ("notes", "Notes", "text")] %}
+      <div class="field">
+        <label for="{{ name }}">{{ label }}</label>
+        <input id="{{ name }}" name="{{ name }}" type="{{ kind }}" value="{{ data.get(name, '') }}">
+        {{ error(name) }}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="form-actions">
+    <button class="button">Save advance</button>
+    <a class="button secondary" href="{{ url_for('advances', month=selected_month) }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -6,7 +6,9 @@ Run:  python seed.py          (adds whatever is missing, keeps your data)
 import sys
 from datetime import date, timedelta
 
-from db import connect, insert_employee, month_inputs, save_input
+from db import (all_advances, connect, insert_advance, insert_employee, month_inputs,
+                save_input)
+from payroll.advances import record_recovery
 from payroll.attendance_checks import employed_in_month
 
 # name, department, designation, project, joined, basic, housing, transport, other
@@ -107,11 +109,46 @@ def seed_inputs(connection):
     return added
 
 
+# name, type, date given, amount, instalment, start month, months already recovered, notes
+ADVANCES = [
+    ("Ahmed Hassan", "Salary Advance", "2026-07-25", 3000, 500, "2026-08",
+     ["2026-08", "2026-09", "2026-10"], "School fees"),
+    ("Mark Villanueva", "Loan", "2026-05-20", 12000, 1000, "2026-06",
+     ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10"], "Family loan"),
+    ("Arun Kumar", "Loan", "2026-02-15", 4000, 1000, "2026-03",
+     ["2026-03", "2026-04", "2026-05", "2026-06"], "Fully repaid"),
+    # 400 is left, which is less than the 800 instalment.
+    ("Bikash Thapa", "Salary Advance", "2026-08-22", 2000, 800, "2026-09",
+     ["2026-09", "2026-10"], "Travel home"),
+]
+
+
+def seed_advances(connection):
+    """Add the dummy advances. Returns how many, or 0 if any advance exists."""
+    if all_advances(connection):
+        return 0
+    codes = dict(connection.execute("SELECT full_name, emp_code FROM employees").fetchall())
+    added = 0
+    with connection:
+        for name, kind, given, amount, instalment, start, months, notes in ADVANCES:
+            if name not in codes:
+                continue
+            advance_id = insert_advance(connection, {
+                "emp_code": codes[name], "type": kind, "date_given": given, "amount": amount,
+                "monthly_instalment": instalment, "start_month": start, "notes": notes})
+            for month in months:
+                record_recovery(connection, advance_id, month)
+            added += 1
+    return added
+
+
 def seed(connection, reset=False):
     """Add the dummy employees. Returns False if data exists and reset is off."""
     if connection.execute("SELECT COUNT(*) FROM employees").fetchone()[0] and not reset:
         return False
     with connection:
+        connection.execute("DELETE FROM advance_recoveries")
+        connection.execute("DELETE FROM advances")
         connection.execute("DELETE FROM monthly_inputs")
         connection.execute("DELETE FROM employees")
         for number, row in enumerate(EMPLOYEES, start=1):
@@ -126,4 +163,5 @@ if __name__ == "__main__":
     else:
         print("Employees already exist (kept). Use --reset to start again.")
     print(f"Added {seed_inputs(database)} monthly inputs for {SEED_MONTH}.")
+    print(f"Added {seed_advances(database)} advances.")
     database.close()

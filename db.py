@@ -40,6 +40,26 @@ CREATE TABLE IF NOT EXISTS monthly_inputs (
     PRIMARY KEY (emp_code, month)
 );
 
+CREATE TABLE IF NOT EXISTS advances (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    emp_code           TEXT NOT NULL REFERENCES employees (emp_code),
+    type               TEXT NOT NULL CHECK (type IN ('Salary Advance', 'Loan')),
+    date_given         TEXT NOT NULL,
+    amount             REAL NOT NULL CHECK (amount > 0),
+    monthly_instalment REAL NOT NULL CHECK (monthly_instalment > 0),
+    start_month        TEXT NOT NULL,
+    status             TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('Open', 'Closed')),
+    notes              TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS advance_recoveries (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    advance_id       INTEGER NOT NULL REFERENCES advances (id),
+    month            TEXT NOT NULL,
+    amount_recovered REAL NOT NULL CHECK (amount_recovered > 0),
+    UNIQUE (advance_id, month)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -118,4 +138,50 @@ def update_employee(connection, emp_code, employee):
     connection.execute(
         f"UPDATE employees SET {changes} WHERE emp_code = ?",
         [*employee.values(), emp_code],
+    )
+
+
+def all_advances(connection):
+    """Every advance with the employee's name, newest first."""
+    rows = connection.execute(
+        "SELECT a.*, e.full_name FROM advances a "
+        "LEFT JOIN employees e ON e.emp_code = a.emp_code "
+        "ORDER BY a.date_given DESC, a.id DESC"
+    )
+    return [dict(row) for row in rows]
+
+
+def get_advance(connection, advance_id):
+    row = connection.execute(
+        "SELECT a.*, e.full_name FROM advances a "
+        "LEFT JOIN employees e ON e.emp_code = a.emp_code WHERE a.id = ?",
+        (advance_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def insert_advance(connection, advance):
+    columns = ", ".join(advance)
+    marks = ", ".join("?" for _ in advance)
+    return connection.execute(
+        f"INSERT INTO advances ({columns}) VALUES ({marks})", list(advance.values())
+    ).lastrowid
+
+
+def set_advance_status(connection, advance_id, status):
+    connection.execute("UPDATE advances SET status = ? WHERE id = ?", (status, advance_id))
+
+
+def recoveries_by_advance(connection):
+    """Past recoveries, oldest first, grouped by advance id."""
+    grouped = {}
+    for row in connection.execute("SELECT * FROM advance_recoveries ORDER BY month"):
+        grouped.setdefault(row["advance_id"], []).append(dict(row))
+    return grouped
+
+
+def insert_recovery(connection, advance_id, month, amount):
+    connection.execute(
+        "INSERT INTO advance_recoveries (advance_id, month, amount_recovered) VALUES (?, ?, ?)",
+        (advance_id, month, amount),
     )

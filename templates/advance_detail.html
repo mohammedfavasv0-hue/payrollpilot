@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="summary-grid">
+  {% for label, value in [("Amount", advance.amount), ("Monthly instalment", advance.monthly_instalment), ("Recovered", advance.recovered), ("Balance", advance.balance)] %}
+    <div class="card">
+      <div class="card-label">{{ label }}</div>
+      <div class="card-value">AED {{ "{:,.2f}".format(value) }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="card table-card">
+  <p class="details">
+    {{ advance.emp_code }} · Given {{ advance.given }} · Recovery starts {{ advance.starts }} ·
+    <span class="chip {{ 'active-chip' if advance.status == 'Open' else 'left' }}">{{ advance.status }}</span>
+    {% if advance.notes %}<br>{{ advance.notes }}{% endif %}
+  </p>
+  <table>
+    <thead><tr><th>Month</th><th class="number">Recovered (AED)</th><th class="number">Balance after (AED)</th></tr></thead>
+    <tbody>
+      {% for month, amount, remaining in history %}
+        <tr><td>{{ month }}</td><td class="number">{{ "{:,.2f}".format(amount) }}</td><td class="number">{{ "{:,.2f}".format(remaining) }}</td></tr>
+      {% else %}
+        <tr><td colspan="3">Nothing recovered yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="form-actions">
+    <a class="button secondary" href="{{ url_for('advances', month=selected_month) }}">Back</a>
+  </div>
+</div>
+{% endblock %}

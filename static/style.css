@@ -380,3 +380,22 @@ td a {
 .content > .notice + .card {
   margin-top: 16px;
 }
+
+/* Advances */
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:hover {
+  background: var(--background);
+}
+
+progress {
+  width: 90px;
+  accent-color: var(--blue);
+}
+
+.details {
+  margin-bottom: 16px;
+  line-height: 2;
+}

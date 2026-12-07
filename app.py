@@ -2,6 +2,7 @@ from datetime import date
 
 from flask import Flask, render_template, request
 
+import advances
 import attendance
 import employees
 import settings
@@ -19,6 +20,7 @@ MENU = [
         ("Attendance & OT", "/attendance", "attendance"),
     ]),
     ("Payroll", [
+        ("Advances & Loans", "/advances", "advances"),
         ("Payroll Run", "/payroll-run", "payroll_run"),
         ("Incentives", "/incentives", "incentives"),
         ("Payslips", "/payslips", "payslips"),
@@ -79,6 +81,7 @@ def add_page(group, title, url, endpoint):
 employees.register(app, selected_month)
 attendance.register(app, selected_month)
 settings.register(app, selected_month)
+advances.register(app, selected_month)
 
 # Pages that are not built yet.
 for group_name, items in MENU:
